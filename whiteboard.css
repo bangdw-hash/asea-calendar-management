@@ -11,7 +11,7 @@
 }
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; }
-body { font-family:-apple-system,'Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif; color:var(--ink); background:var(--bg); font-size:15px; -webkit-text-size-adjust:100%; }
+body { font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif; color:var(--ink); background:var(--bg); font-size:15px; -webkit-text-size-adjust:100%; }
 button, input { font:inherit; color:inherit; }
 button { cursor:pointer; }
 .ic { display:inline-block; vertical-align:-3px; flex:none; }
@@ -74,6 +74,7 @@ a.btn.pri { color:#fff; }
 .stage canvas { display:block; background:#fff; max-width:none; }
 .pdfwrap { position:relative; flex:none; margin:auto; background:#fff; box-shadow:var(--sh-md); line-height:0; }
 .stage .empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--ink2); padding:24px; }
+.pptxfr { position:absolute; inset:0; width:100%; height:100%; border:none; background:#fff; }
 .s-side { width:360px; flex:none; display:flex; flex-direction:column; border-left:1px solid var(--line); background:var(--card); min-height:0; }
 .sec { display:flex; flex-direction:column; min-height:0; border-bottom:1px solid var(--line); }
 .sec:last-child { border-bottom:0; }

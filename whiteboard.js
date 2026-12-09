@@ -604,7 +604,7 @@
   }
 
   /* ───────────── 새 버전 알림: whiteboard-ver.json 의 v 가 이 화면의 WB_VER 와 다르면 새로고침 안내 ───────────── */
-  var WB_VER = '2026-10-21.1', verDismissed = '';
+  var WB_VER = '2026-12-09.1', verDismissed = '';
   function showVerBar(v) {
     if ($('#verBar')) return;
     var d = document.createElement('div'); d.id = 'verBar'; d.className = 'verbar';
@@ -687,7 +687,7 @@
       '<button class="btn pri" id="sHelp" title="질문·오류·막힘을 교수자에게 보내기">' + ic('chat', 16) + ' <span class="lbl">도움 요청</span><i class="badge hide helpBadge"></i></button>' +
       '<button class="btn" id="sCopy" title="이 쪽의 글자를 모두 복사">' + ic('copy', 16) + ' <span class="lbl">이 쪽 글자 복사</span></button>' +
       '<span class="mode" id="sMode"></span></div>' +
-      '<div class="stagebox"><div class="stage" id="sStage"><canvas id="sCv"></canvas><div class="empty" id="sEmpty">교수자가 자료를 올리면 이곳에 표시됩니다.</div></div>' +
+      '<div class="stagebox"><div class="stage" id="sStage"><canvas id="sCv"></canvas><iframe id="sPptxFr" class="pptxfr hide" src="" frameborder="0" allowfullscreen></iframe><div class="empty" id="sEmpty">교수자가 자료를 올리면 이곳에 표시됩니다.</div></div>' +
       '<div class="thumbs hide" id="sThumbs"></div></div>' +
       '</section>' +
       '<aside class="s-side">' +
@@ -752,7 +752,7 @@
     };
 
     function matById(id) { for (var i = 0; i < S.mats.length; i++) if (S.mats[i].id === id) return S.mats[i]; return null; }
-    function pdfs() { return S.mats.filter(function (m) { return m.kind === 'pdf'; }); }
+    function pdfs() { return S.mats.filter(function (m) { return m.kind === 'pdf' || m.kind === 'pptx'; }); }
     function mname(id) { var m = matById(id); return m ? m.name.replace(/\.pdf$/i, '') : ''; }
     function sk() { return S.mat + ':' + S.cur; }
     function pageCount() { var m = matById(S.mat); return (S.shown === S.mat && S.pages) ? S.pages : (m ? m.pages : 0); }
@@ -765,7 +765,7 @@
       var ps = pdfs();
       ids.tabs.classList.toggle('hide', ps.length < 2 || beam);
       ids.tabs.innerHTML = ps.map(function (m) {
-        return '<button class="mt' + (m.id === S.mat ? ' on' : '') + (m.id === S.tMat ? ' tm' : '') + '" data-m="' + esc(m.id) + '" title="' + esc(m.name) + '"><span>' + esc(m.name.replace(/\.pdf$/i, '')) + '</span>' + (m.id === S.tMat && m.id !== S.mat ? '<i class="tdot" title="교수자가 보고 있는 자료"></i>' : '') + '</button>';
+        return '<button class="mt' + (m.id === S.mat ? ' on' : '') + (m.id === S.tMat ? ' tm' : '') + '" data-m="' + esc(m.id) + '" title="' + esc(m.name) + '"><span>' + esc(m.name.replace(/\.(pdf|pptx|ppt)$/i, '')) + '</span>' + (m.id === S.tMat && m.id !== S.mat ? '<i class="tdot" title="교수자가 보고 있는 자료"></i>' : '') + '</button>';
       }).join('');
       var diffMat = S.tMat && S.tMat !== S.mat;
       var tLabel = (diffMat ? mname(S.tMat) + ' ' : '') + S.tPage + '쪽';
@@ -795,7 +795,26 @@
     }
     function show() {
       var m = matById(S.mat);
-      if (!m || m.kind !== 'pdf') {
+      var spf = $('#sPptxFr');
+      if (!m) {
+        S.shown = null; viewer.clear(); thumbs.build(null);
+        if (spf) { spf.classList.add('hide'); spf.src = ''; }
+        ids.empty.classList.remove('hide');
+        ids.empty.textContent = S.ended ? '수업이 종료되었습니다.' : '교수자가 자료를 올리면 이곳에 표시됩니다.';
+        paint(); return;
+      }
+      if (m.kind === 'pptx') {
+        ids.empty.classList.add('hide');
+        viewer.clear(); thumbs.build(null);
+        if (spf) {
+          var ourl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(m.url);
+          if (S.shown !== m.id) { spf.src = ourl; }
+          spf.classList.remove('hide');
+        }
+        S.shown = m.id; S.pages = 0; paint(); return;
+      }
+      if (spf) { spf.classList.add('hide'); spf.src = ''; }
+      if (m.kind !== 'pdf') {
         S.shown = null; viewer.clear(); thumbs.build(null); ids.empty.classList.remove('hide');
         ids.empty.textContent = S.ended ? '수업이 종료되었습니다.' : '교수자가 자료를 올리면 이곳에 표시됩니다.';
         paint(); return;
@@ -1423,7 +1442,7 @@
         '<button class="btn on" id="tPtr" title="학생 화면에 레이저 포인터 표시 (클릭하면 초록 표시)">' + ic('target', 16) + ' 포인터</button>' +
         '<button class="btn" id="tCopy" title="이 쪽의 글자를 모두 복사">' + ic('copy', 16) + ' <span class="lbl">이 쪽 글자 복사</span></button>' +
         '<span class="mode" id="tFn"></span></div>' +
-        '<div class="stagebox"><div class="stage" id="tStage"><canvas id="tCv"></canvas><div class="empty" id="tEmpty">PDF 교안을 올려 주십시오. 파일을 이 화면에 끌어다 놓아도 됩니다. (PPT는 PDF로 저장해 올립니다)</div></div>' +
+        '<div class="stagebox"><div class="stage" id="tStage"><canvas id="tCv"></canvas><iframe id="tPptxFr" class="pptxfr hide" src="" frameborder="0" allowfullscreen></iframe><div class="empty" id="tEmpty">PDF 또는 PPT(X) 교안을 올려 주십시오. 파일을 이 화면에 끌어다 놓아도 됩니다.</div></div>' +
         '<div class="thumbs hide" id="tThumbs"></div><div class="hardbar hide" id="tHard"></div></div></section>' +
         '<div class="rsz" id="rsz" title="끌어서 오른쪽 패널 폭 조절"></div><aside class="t-right">' +
         '<div class="blk noteblk"><h3>' + ic('note', 15) + ' 노트 <span class="save" id="tSave" style="margin-left:auto"></span></h3>' +
@@ -1460,7 +1479,7 @@
         '<div class="hud hide" id="tHud"><button class="btn icon sm" id="hTh" title="쪽 목록" aria-label="쪽 목록">' + ic('grid', 16) + '</button><button class="btn icon sm" id="hPrev" aria-label="이전 쪽">' + ic('chevL', 16) + '</button><b id="hPg">1 / 1</b><button class="btn icon sm" id="hNext" aria-label="다음 쪽">' + ic('chevR', 16) + '</button>' +
         '<span class="hs">접속 <b id="hU">0</b></span><span class="hs g">이해 <b id="hG">0</b></span><span class="hs h">어려움 <b id="hH">0</b></span><span class="hs t hide" id="hTm"></span>' +
         '<button class="btn sm" id="hTools">' + ic('list', 14) + ' 도구</button><button class="btn sm" id="hReq">' + ic('chat', 14) + ' 요청 <b id="hReqN">0</b></button><button class="btn sm" id="hNote">' + ic('note', 14) + ' 노트</button><button class="btn sm" id="hExit">' + ic('x', 14) + ' 나가기</button></div>' +
-        '<div class="dropov hide" id="dropOv"><div>' + ic('upload', 40) + '<p>여기에 놓으면 올라갑니다</p><span>PDF는 수업 자료로, 그 밖의 파일은 첨부 자료로 올립니다</span></div></div></div>';
+        '<div class="dropov hide" id="dropOv"><div>' + ic('upload', 40) + '<p>여기에 놓으면 올라갑니다</p><span>PDF·PPT(X)는 수업 자료로, 그 밖의 파일은 첨부 자료로 올립니다</span></div></div></div>';
 
       var viewer = Viewer($('#tStage'), $('#tCv'));
       bindZoom($('.bar', root), viewer);
@@ -1471,7 +1490,7 @@
       $('#tDl').checked = C.dl;
 
       function matById(id) { for (var i = 0; i < C.mats.length; i++) if (C.mats[i].id === id) return C.mats[i]; return null; }
-      function pdfs() { return C.mats.filter(function (m) { return m.kind === 'pdf'; }); }
+      function pdfs() { return C.mats.filter(function (m) { return m.kind === 'pdf' || m.kind === 'pptx'; }); }
 
       /* 서버 저장 (묶어서 전송, 실패 시 4초 뒤 재시도) */
       function persist(patch, delay) {
@@ -1507,7 +1526,22 @@
       }
       function showMat() {
         var m = matById(C.curMat);
-        if (!m || m.kind !== 'pdf') { C.shown = null; C.pages = 0; viewer.clear(); thumbs.build(null); ui.empty.classList.remove('hide'); ui.fn.textContent = ''; paintPage(); renderTabs(); return; }
+        var tpf = $('#tPptxFr');
+        if (!m) { C.shown = null; C.pages = 0; viewer.clear(); thumbs.build(null); if (tpf) { tpf.classList.add('hide'); tpf.src = ''; } ui.empty.classList.remove('hide'); ui.fn.textContent = ''; paintPage(); renderTabs(); return; }
+        if (m.kind === 'pptx') {
+          ui.empty.classList.add('hide');
+          viewer.clear(); thumbs.build(null);
+          if (tpf) {
+            var ourl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(m.url);
+            if (C.shown !== m.id) { tpf.src = ourl; }
+            tpf.classList.remove('hide');
+          }
+          C.shown = m.id; C.pages = 0;
+          ui.fn.textContent = m.name;
+          paintPage(); renderTabs(); return;
+        }
+        if (tpf) { tpf.classList.add('hide'); tpf.src = ''; }
+        if (m.kind !== 'pdf') { C.shown = null; C.pages = 0; viewer.clear(); thumbs.build(null); ui.empty.classList.remove('hide'); ui.fn.textContent = ''; paintPage(); renderTabs(); return; }
         ui.empty.classList.add('hide');
         ui.fn.textContent = m.name + ' · ' + m.pages + '쪽';
         if (C.shown !== m.id) {
@@ -1549,7 +1583,7 @@
       function renderTabs() {
         var ps = pdfs();
         ui.tabs.innerHTML = ps.map(function (m) {
-          return '<button class="mt' + (m.id === C.curMat ? ' on' : '') + '" draggable="true" data-m="' + esc(m.id) + '" title="' + esc(m.name) + ' · 끌어서 순서 변경"><span>' + esc(m.name.replace(/\.pdf$/i, '')) + '</span><i class="x" data-rm="' + esc(m.id) + '" title="자료 숨기기">' + ic('x', 12) + '</i></button>';
+          return '<button class="mt' + (m.id === C.curMat ? ' on' : '') + '" draggable="true" data-m="' + esc(m.id) + '" title="' + esc(m.name) + ' · 끌어서 순서 변경"><span>' + esc(m.name.replace(/\.(pdf|pptx|ppt)$/i, '')) + '</span><i class="x" data-rm="' + esc(m.id) + '" title="자료 숨기기">' + ic('x', 12) + '</i></button>';
         }).join('') + '<label class="btn sm addm" for="tFile">' + ic('plus', 14) + ' 자료 추가</label>';
         renderFiles();
       }
@@ -1594,19 +1628,19 @@
         var ext = (f.name.match(/\.[A-Za-z0-9]+$/) || [''])[0].toLowerCase(), mime = MIME[ext];
         if (!mime) { toast('올릴 수 없는 형식입니다: ' + f.name); return Promise.resolve(); }
         if (f.size > MAX_BYTES) { toast('50MB 이하 파일만 올릴 수 있습니다: ' + f.name); return Promise.resolve(); }
-        var isPdf = ext === '.pdf';
+        var isPdf = ext === '.pdf', isPptx = ext === '.pptx' || ext === '.ppt';
         toast('올리는 중: ' + f.name + ' (' + sizeText(f.size) + ')', null, null, 2500);
         var path = rid(16) + ext;
         return sb.storage.from(BUCKET).upload(path, f, { contentType: mime, upsert: false }).then(function (res) {
           if (res.error) throw res.error;
           var url = sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+          var kind = isPdf ? 'pdf' : isPptx ? 'pptx' : 'file';
           return (isPdf ? loadPdf(url).then(function (d) { return d.numPages; }) : Promise.resolve(0)).then(function (pages) {
-            return call('wb_mat_add', { p_code: C.code, p_kind: isPdf ? 'pdf' : 'file', p_name: f.name, p_url: url, p_size: f.size, p_pages: pages }).then(function (r) {
-              C.mats.push({ id: r.id, kind: isPdf ? 'pdf' : 'file', name: f.name, url: url, size: f.size, pages: pages });
-              if (isPdf && !C.curMat) { C.curMat = r.id; C.page = 1; C.pageTs = tsNow(); showMat(); send({ t: 'mat', mat: r.id, page: 1, ts: C.pageTs }); persist({ page: 1, page_ts: C.pageTs }, 0); }
+            return call('wb_mat_add', { p_code: C.code, p_kind: kind, p_name: f.name, p_url: url, p_size: f.size, p_pages: pages }).then(function (r) {
+              C.mats.push({ id: r.id, kind: kind, name: f.name, url: url, size: f.size, pages: pages });
+              if ((isPdf || isPptx) && !C.curMat) { C.curMat = r.id; C.page = 1; C.pageTs = tsNow(); showMat(); send({ t: 'mat', mat: r.id, page: 1, ts: C.pageTs }); persist({ page: 1, page_ts: C.pageTs }, 0); }
               else renderTabs();
-              if (ext === '.pptx' || ext === '.ppt') toast('PPT 파일은 화면에 표시되지 않아 첨부 자료로 올렸습니다. 화면으로 보려면 PDF로 저장해 올려 주십시오.', null, null, 6000);
-              else toast('올렸습니다: ' + f.name);
+              toast('올렸습니다: ' + f.name);
             });
           });
         }).catch(function (e) { toast('올리지 못했습니다: ' + f.name + ' (' + (e.message || e) + ')'); });
@@ -1648,6 +1682,21 @@
         else document.execCommand('insertText', false, (e.clipboardData && e.clipboardData.getData('text/plain')) || '');
       });
       document.execCommand('styleWithCSS', false, true);
+
+      /* Ctrl+[ / ] 글자 크기 조절 (한글 방식, 편집기 포커스 중에만) */
+      var FS_STEPS = [1, 2, 3, 4, 5, 6, 7];
+      ed.addEventListener('keydown', function (e) {
+        if (!(e.ctrlKey || e.metaKey) || (e.key !== '[' && e.key !== ']')) return;
+        e.preventDefault();
+        var cur = parseInt(document.queryCommandValue('fontSize'), 10);
+        if (!cur || cur < 1 || cur > 7) cur = 3;
+        var idx = FS_STEPS.indexOf(cur);
+        if (idx === -1) idx = FS_STEPS.indexOf(3);
+        var next = e.key === ']' ? Math.min(FS_STEPS.length - 1, idx + 1) : Math.max(0, idx - 1);
+        document.execCommand('fontSize', false, String(FS_STEPS[next]));
+        emitNote();
+      });
+
       $('#tools').addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); });
       $('#tools').addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
