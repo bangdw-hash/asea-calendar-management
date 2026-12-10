@@ -604,7 +604,7 @@
   }
 
   /* ───────────── 새 버전 알림: whiteboard-ver.json 의 v 가 이 화면의 WB_VER 와 다르면 새로고침 안내 ───────────── */
-  var WB_VER = '2026-12-10.3', verDismissed = '';
+  var WB_VER = '2026-12-10.4', verDismissed = '';
   function showVerBar(v) {
     if ($('#verBar')) return;
     var d = document.createElement('div'); d.id = 'verBar'; d.className = 'verbar';
@@ -1521,7 +1521,7 @@
         '<button class="btn" data-c="removeFormat" title="서식 지우기">해제</button>' +
         '<button class="btn pri" id="tBlk" title="선택한 글(또는 빈 칸)을 학생이 한 번에 복사하는 블록으로 만듭니다">' + ic('code', 15) + ' 블록</button></div>' +
         '<div id="ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="수업 노트"></div></div>' +
-        '<div class="blk fold' + (store('wb_fd_st') === '1' ? '' : ' shut') + '"><h3 data-fold="st">' + ic('users', 15) + ' 학생 현황 <span class="fsum" id="fhSum"></span></h3><div class="stat"><button class="pill usr" id="bRoster" title="접속 학생 명단 보기" style="border:0;cursor:pointer">접속 <span id="stU">0</span>명</button>' +
+        '<div class="blk fold' + (store('wb_fd_st') === '0' ? ' shut' : '') + '"><h3 data-fold="st">' + ic('users', 15) + ' 학생 현황 <span class="fsum" id="fhSum"></span></h3><div class="stat"><button class="pill usr" id="bRoster" title="접속 학생 명단 보기" style="border:0;cursor:pointer">접속 <span id="stU">0</span>명</button>' +
         '<span class="pill got">이해 <span id="stG">0</span></span><span class="pill hard">어려움 <span id="stH">0</span></span>' +
         '<button class="btn sm" id="bSigR" title="현재 쪽의 이해도 신호를 모두 해제">' + ic('refresh', 14) + ' 이 쪽 초기화</button>' +
         '<button class="btn sm" id="bStat">' + ic('chart', 14) + ' 쪽별 집계</button></div>' +
