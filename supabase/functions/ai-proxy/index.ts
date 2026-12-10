@@ -10,6 +10,7 @@
 //        npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
 //        npx supabase secrets set CLOVA_OCR_SECRET=...   CLOVA_OCR_URL=https://...
 //        npx supabase secrets set KAKAO_API_KEY=...
+//        npx supabase secrets set NAVER_APIHUB_CLIENT_ID=... NAVER_APIHUB_CLIENT_SECRET=...
 //   4) 배포:                        npx supabase functions deploy ai-proxy --no-verify-jwt
 //
 // 클라이언트 호출(예):
@@ -137,8 +138,13 @@ Deno.serve(async (req) => {
 
     // ── naver: NAVER Cloud Platform API HUB (검색 + DataLab) ───────────────
     if (service === "naver") {
-      const NCP_ID     = "2rpv5zhg9g";
-      const NCP_SECRET = "6Le9mBkkJGGEJM3E4RxNBf3j0g4t0irV8qNEcXYQ";
+      // NAVER Cloud Platform API HUB 자격증명은 Supabase Edge Function Secrets에서 읽는다.
+      //   npx supabase secrets set NAVER_APIHUB_CLIENT_ID=... NAVER_APIHUB_CLIENT_SECRET=...
+      const NCP_ID     = Deno.env.get("NAVER_APIHUB_CLIENT_ID");
+      const NCP_SECRET = Deno.env.get("NAVER_APIHUB_CLIENT_SECRET");
+      if (!NCP_ID || !NCP_SECRET) {
+        return json({ error: "NAVER_APIHUB_CLIENT_ID / NAVER_APIHUB_CLIENT_SECRET not set" }, 500);
+      }
       const apiType    = String(payload.type || "blog");
 
       // DataLab 검색어트렌드 (POST)
