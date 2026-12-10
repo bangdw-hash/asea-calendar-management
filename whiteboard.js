@@ -604,7 +604,7 @@
   }
 
   /* ───────────── 새 버전 알림: whiteboard-ver.json 의 v 가 이 화면의 WB_VER 와 다르면 새로고침 안내 ───────────── */
-  var WB_VER = '2026-12-10.1', verDismissed = '';
+  var WB_VER = '2026-12-10.2', verDismissed = '';
   function showVerBar(v) {
     if ($('#verBar')) return;
     var d = document.createElement('div'); d.id = 'verBar'; d.className = 'verbar';
@@ -1340,7 +1340,6 @@
       ch.on('broadcast', { event: 'scr' }, function (m) {
         var p = m && m.payload; if (!p || p.cid !== cid) return;
         if (p.t === 'ans' && scrPc) { scrPc.setRemoteDescription(p.sdp).catch(function () {}); }
-        else if (p.t === 'ice_t' && scrPc) { scrPc.addIceCandidate(p.cand).catch(function () {}); }
         else if (p.t === 'deny') { toast('교수자가 화면 공유를 거절했습니다.'); scrStop(); }
         else if (p.t === 'stop') { scrStop(); }
       });
@@ -1365,17 +1364,27 @@
           scrStream = stream;
           var btn = $('#sScrBtn'); if (btn) btn.classList.add('on');
           stream.getVideoTracks()[0].onended = scrStop;
-          scrPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+          scrPc = new RTCPeerConnection({ iceServers: [] });
           stream.getTracks().forEach(function (t) { scrPc.addTrack(t, stream); });
-          scrPc.onicecandidate = function (e) {
-            if (e.candidate && S.ch) S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'ice_s', cid: cid, cand: e.candidate } });
-          };
           scrPc.oniceconnectionstatechange = function () {
             if (scrPc && (scrPc.iceConnectionState === 'disconnected' || scrPc.iceConnectionState === 'failed')) scrStop();
           };
           return scrPc.createOffer().then(function (offer) {
             return scrPc.setLocalDescription(offer).then(function () {
-              S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'offer', cid: cid, name: S.name, sdp: offer } });
+              var waitGather = new Promise(function (res) {
+                if (scrPc.iceGatheringState === 'complete') { res(); return; }
+                var tid = setTimeout(res, 4000);
+                scrPc.addEventListener('icegatheringstatechange', function chk() {
+                  if (scrPc && scrPc.iceGatheringState === 'complete') {
+                    clearTimeout(tid);
+                    scrPc.removeEventListener('icegatheringstatechange', chk);
+                    res();
+                  }
+                });
+              });
+              return waitGather.then(function () {
+                if (scrPc && S.ch) S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'offer', cid: cid, name: S.name, sdp: scrPc.localDescription } });
+              });
             });
           });
         }).catch(function (e) { toast('화면 공유를 시작할 수 없습니다.'); });
@@ -2417,7 +2426,6 @@
       ch.on('broadcast', { event: 'scr' }, function (m) {
         var p = m && m.payload; if (!p) return;
         if (p.t === 'offer') { showScrReq(p.cid, p.name, p.sdp); }
-        else if (p.t === 'ice_s' && scrTCid === p.cid && scrTpc) { scrTpc.addIceCandidate(p.cand).catch(function () {}); }
         else if (p.t === 'end' && scrTCid === p.cid) { closeScrOv(); }
       });
       ch.subscribe(function (s) { if (s === 'SUBSCRIBED') ch.track({ role: 't' }); });
@@ -2446,15 +2454,27 @@
     }
     function acceptScr(cid, sdp) {
       scrTCid = cid;
-      scrTpc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-      scrTpc.onicecandidate = function (e) {
-        if (e.candidate && C.ch) C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'ice_t', cid: cid, cand: e.candidate } });
-      };
+      scrTpc = new RTCPeerConnection({ iceServers: [] });
       scrTpc.ontrack = function (e) { openScrOv(e.streams[0]); };
       scrTpc.setRemoteDescription(sdp).then(function () { return scrTpc.createAnswer(); })
-        .then(function (ans) { return scrTpc.setLocalDescription(ans).then(function () {
-          if (C.ch) C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'ans', cid: cid, sdp: ans } });
-        }); }).catch(function () { toast('화면 공유 연결에 실패했습니다.'); });
+        .then(function (ans) {
+          return scrTpc.setLocalDescription(ans).then(function () {
+            var waitGather = new Promise(function (res) {
+              if (scrTpc.iceGatheringState === 'complete') { res(); return; }
+              var tid = setTimeout(res, 4000);
+              scrTpc.addEventListener('icegatheringstatechange', function chk() {
+                if (scrTpc && scrTpc.iceGatheringState === 'complete') {
+                  clearTimeout(tid);
+                  scrTpc.removeEventListener('icegatheringstatechange', chk);
+                  res();
+                }
+              });
+            });
+            return waitGather.then(function () {
+              if (scrTpc && C.ch) C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'ans', cid: cid, sdp: scrTpc.localDescription } });
+            });
+          });
+        }).catch(function () { toast('화면 공유 연결에 실패했습니다.'); });
     }
     function openScrOv(stream) {
       var ov = document.getElementById('scrOv');
