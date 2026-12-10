@@ -604,7 +604,7 @@
   }
 
   /* ───────────── 새 버전 알림: whiteboard-ver.json 의 v 가 이 화면의 WB_VER 와 다르면 새로고침 안내 ───────────── */
-  var WB_VER = '2026-12-10.2', verDismissed = '';
+  var WB_VER = '2026-12-10.3', verDismissed = '';
   function showVerBar(v) {
     if ($('#verBar')) return;
     var d = document.createElement('div'); d.id = 'verBar'; d.className = 'verbar';
@@ -1341,6 +1341,18 @@
         var p = m && m.payload; if (!p || p.cid !== cid) return;
         if (p.t === 'ans' && scrPc) { scrPc.setRemoteDescription(p.sdp).catch(function () {}); }
         else if (p.t === 'deny') { toast('교수자가 화면 공유를 거절했습니다.'); scrStop(); }
+        else if (p.t === 't_req') {
+          var card2 = document.createElement('div'); card2.className = 'scr-req';
+          card2.innerHTML = '교수자가 <b>화면 공유</b>를 요청합니다.<div style="display:flex;gap:8px;margin-top:10px">' +
+            '<button class="btn pri" id="scrReqOk">수락</button><button class="btn" id="scrReqNo">거절</button></div>';
+          document.body.appendChild(card2);
+          setTimeout(function () { card2.classList.add('show'); }, 10);
+          card2.querySelector('#scrReqNo').onclick = function () {
+            card2.remove();
+            if (S.ch) S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'deny_req', cid: cid } });
+          };
+          card2.querySelector('#scrReqOk').onclick = function () { card2.remove(); scrStart(); };
+        }
         else if (p.t === 'stop') { scrStop(); }
       });
       ch.subscribe(function (st) {
@@ -2145,8 +2157,17 @@
       $('#bRoster').onclick = function () {
         var o = document.createElement('div'); o.className = 'modal';
         o.innerHTML = '<div class="mbox card" style="width:min(420px,100%)"><div class="mh"><b>접속 학생 ' + C.names.length + '명</b><button class="btn sm icon" aria-label="닫기">' + ic('x', 16) + '</button></div><div class="mb">' +
-          (C.names.length ? '<div class="roster">' + C.names.slice().sort(function (a, b) { return a.localeCompare(b, 'ko'); }).map(function (n) { return '<span class="rn">' + esc(n || '(이름 없음)') + '</span>'; }).join('') + '</div>' : '<p class="muted">접속한 학생이 없습니다.</p>') + '</div></div>';
-        document.body.appendChild(o); o.onclick = function (e) { if (e.target === o || e.target.closest('button')) o.remove(); };
+          (C.names.length
+            ? '<div class="roster">' + C.roster.slice().sort(function (a, b) { return (a.name||'').localeCompare(b.name||'', 'ko'); })
+                .map(function (r) { return '<span class="rn" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' + esc(r.name || '(이름 없음)') + '<button class="btn sm scr-call-btn" data-cid="' + esc(r.cid) + '" data-name="' + esc(r.name || '') + '" style="flex-shrink:0">' + ic('monitor', 13) + ' 화면 요청</button></span>'; })
+                .join('') + '</div>'
+            : '<p class="muted">접속한 학생이 없습니다.</p>') + '</div></div>';
+        document.body.appendChild(o);
+        o.onclick = function (e) {
+          var scrBtn = e.target.closest('.scr-call-btn');
+          if (scrBtn) { var tcid = scrBtn.dataset.cid, tname = scrBtn.dataset.name; o.remove(); sendScrReq(tcid, tname); return; }
+          if (e.target === o || e.target.closest('button')) o.remove();
+        };
       };
 
       /* ── 수업 도구: 실습 단계 · 투표/퀴즈 · 제출 갤러리(우수 사례 공유) ── */
@@ -2425,8 +2446,9 @@
       });
       ch.on('broadcast', { event: 'scr' }, function (m) {
         var p = m && m.payload; if (!p) return;
-        if (p.t === 'offer') { showScrReq(p.cid, p.name, p.sdp); }
+        if (p.t === 'offer') { if (scrPending && scrPending === p.cid) { scrPending = null; acceptScr(p.cid, p.sdp); } else { showScrReq(p.cid, p.name, p.sdp); } }
         else if (p.t === 'end' && scrTCid === p.cid) { closeScrOv(); }
+        else if (p.t === 'deny_req' && scrPending === p.cid) { scrPending = null; toast('학생이 화면 공유 요청을 거절했습니다.'); }
       });
       ch.subscribe(function (s) { if (s === 'SUBSCRIBED') ch.track({ role: 't' }); });
 
@@ -2504,6 +2526,13 @@
       var ov = document.getElementById('scrOv'); if (ov) ov.classList.remove('show');
       if (scrTpc) { scrTpc.close(); scrTpc = null; }
       scrTCid = null;
+    }
+    var scrPending = null;
+    function sendScrReq(cid, name) {
+      if (!C.ch) return;
+      scrPending = cid;
+      C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 't_req', cid: cid } });
+      toast((name || cid) + ' 학생에게 화면 공유를 요청했습니다.');
     }
 
     /* 시작 */
