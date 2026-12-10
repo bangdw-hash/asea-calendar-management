@@ -604,7 +604,7 @@
   }
 
   /* ───────────── 새 버전 알림: whiteboard-ver.json 의 v 가 이 화면의 WB_VER 와 다르면 새로고침 안내 ───────────── */
-  var WB_VER = '2026-12-09.1', verDismissed = '';
+  var WB_VER = '2026-12-10.1', verDismissed = '';
   function showVerBar(v) {
     if ($('#verBar')) return;
     var d = document.createElement('div'); d.id = 'verBar'; d.className = 'verbar';
@@ -684,6 +684,7 @@
       '<button class="btn hide" id="sToMine">' + ic('back', 16) + ' <span></span></button>' +
       '<button class="btn hide" id="sFree">' + ic('users', 16) + ' 내 속도로 보기</button>' +
       '<button class="btn" id="sAct" title="실습 단계 · 결과 제출 · 투표">' + ic('check', 16) + ' <span class="lbl">수업 활동</span><i class="badge hide actBadge"></i></button>' +
+      '<button class="btn" id="sScrBtn" title="교수자에게 내 화면 공유">'+ic('monitor',16)+' <span class="lbl">화면 공유</span></button>'+
       '<button class="btn pri" id="sHelp" title="질문·오류·막힘을 교수자에게 보내기">' + ic('chat', 16) + ' <span class="lbl">도움 요청</span><i class="badge hide helpBadge"></i></button>' +
       '<button class="btn" id="sCopy" title="이 쪽의 글자를 모두 복사">' + ic('copy', 16) + ' <span class="lbl">이 쪽 글자 복사</span></button>' +
       '<span class="mode" id="sMode"></span></div>' +
@@ -702,6 +703,7 @@
       '<button class="btn" id="tLink">' + ic('link', 16) + ' 링크<i class="badge hide" id="bLink"></i></button>' +
       '<button class="btn" id="tMemo">' + ic('edit', 16) + ' 메모</button>' +
       '<button class="btn" id="tHelp">' + ic('chat', 16) + ' 도움<i class="badge hide helpBadge"></i></button>' +
+      '<button class="btn" id="tScr">' + ic('monitor', 16) + ' 화면공유</button>' +
       '<button class="btn sg-got" data-v="1">' + ic('check', 16) + ' 이해</button>' +
       '<button class="btn sg-hard" data-v="2">' + ic('help', 16) + ' 어려움</button></nav>' +
       '<div class="sheet" id="shNote"><div class="sh-h"><span>노트</span><span style="display:flex;gap:6px"><button class="btn sm" data-copynote>' + ic('copy', 14) + ' 복사</button><button class="btn sm icon" data-close aria-label="닫기">' + ic('x', 16) + '</button></span></div><div class="sh-b"><div class="noteBox"></div></div></div>' +
@@ -1335,11 +1337,51 @@
       var ch = sb.channel('wb-' + code, { config: { broadcast: { self: false }, presence: { key: cid } } });
       S.ch = ch;
       ch.on('broadcast', { event: 'ev' }, onEvent);
+      ch.on('broadcast', { event: 'scr' }, function (m) {
+        var p = m && m.payload; if (!p || p.cid !== cid) return;
+        if (p.t === 'ans' && scrPc) { scrPc.setRemoteDescription(p.sdp).catch(function () {}); }
+        else if (p.t === 'ice_t' && scrPc) { scrPc.addIceCandidate(p.cand).catch(function () {}); }
+        else if (p.t === 'deny') { toast('교수자가 화면 공유를 거절했습니다.'); scrStop(); }
+        else if (p.t === 'stop') { scrStop(); }
+      });
       ch.subscribe(function (st) {
         if (st === 'SUBSCRIBED') { S.rt = true; ch.track({ role: xm ? 'v' : 's', name: xm ? '' : S.name }); paintConn(); }
         else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { S.rt = false; paintConn(); }
       });
     }
+    /* 화면 공유 (학생 → 교수자 WebRTC) */
+    var scrPc = null, scrStream = null;
+    function scrStop() {
+      if (scrStream) { scrStream.getTracks().forEach(function (t) { t.stop(); }); scrStream = null; }
+      if (scrPc) { scrPc.close(); scrPc = null; }
+      if (S.ch) S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'end', cid: cid } });
+      var btn = $('#sScrBtn'); if (btn) btn.classList.remove('on');
+    }
+    function scrStart() {
+      if (!S.name) { openChat(); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { toast('이 브라우저는 화면 공유를 지원하지 않습니다.'); return; }
+      navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 1280 }, frameRate: { ideal: 10 } }, audio: false })
+        .then(function (stream) {
+          scrStream = stream;
+          var btn = $('#sScrBtn'); if (btn) btn.classList.add('on');
+          stream.getVideoTracks()[0].onended = scrStop;
+          scrPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+          stream.getTracks().forEach(function (t) { scrPc.addTrack(t, stream); });
+          scrPc.onicecandidate = function (e) {
+            if (e.candidate && S.ch) S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'ice_s', cid: cid, cand: e.candidate } });
+          };
+          scrPc.oniceconnectionstatechange = function () {
+            if (scrPc && (scrPc.iceConnectionState === 'disconnected' || scrPc.iceConnectionState === 'failed')) scrStop();
+          };
+          return scrPc.createOffer().then(function (offer) {
+            return scrPc.setLocalDescription(offer).then(function () {
+              S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'offer', cid: cid, name: S.name, sdp: offer } });
+            });
+          });
+        }).catch(function (e) { toast('화면 공유를 시작할 수 없습니다.'); });
+    }
+    if ($('#sScrBtn')) $('#sScrBtn').onclick = function () { if (scrPc) { scrStop(); } else { scrStart(); } };
+    if ($('#tScr')) $('#tScr').onclick = function () { if (scrPc) { scrStop(); } else { scrStart(); } };
     connect();
     poll();
     if (!xm) { fetchThreads(); fetchHw(); setInterval(fetchHw, 20000); }
@@ -2372,9 +2414,76 @@
         C.names = nm; C.roster = ro;
         C.users = n; $('#stU').textContent = n; paintHard();
       });
+      ch.on('broadcast', { event: 'scr' }, function (m) {
+        var p = m && m.payload; if (!p) return;
+        if (p.t === 'offer') { showScrReq(p.cid, p.name, p.sdp); }
+        else if (p.t === 'ice_s' && scrTCid === p.cid && scrTpc) { scrTpc.addIceCandidate(p.cand).catch(function () {}); }
+        else if (p.t === 'end' && scrTCid === p.cid) { closeScrOv(); }
+      });
       ch.subscribe(function (s) { if (s === 'SUBSCRIBED') ch.track({ role: 't' }); });
 
       showMat();
+    }
+    /* 화면 공유 수신 (교수자) */
+    var scrTpc = null, scrTCid = null;
+    function showScrReq(cid, name, sdp) {
+      var old = document.querySelector('.scr-req'); if (old) old.remove();
+      var card = document.createElement('div'); card.className = 'scr-req';
+      card.innerHTML = '<b>' + esc(name || cid) + '</b> 학생이 화면 공유를 요청합니다.' +
+        '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button class="btn pri" id="scrAccept">수락</button>' +
+        '<button class="btn" id="scrDeny">거절</button></div>';
+      document.body.appendChild(card);
+      setTimeout(function () { card.classList.add('show'); }, 10);
+      card.querySelector('#scrDeny').onclick = function () {
+        card.remove();
+        if (C.ch) C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'deny', cid: cid } });
+      };
+      card.querySelector('#scrAccept').onclick = function () {
+        card.remove();
+        acceptScr(cid, sdp);
+      };
+    }
+    function acceptScr(cid, sdp) {
+      scrTCid = cid;
+      scrTpc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      scrTpc.onicecandidate = function (e) {
+        if (e.candidate && C.ch) C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'ice_t', cid: cid, cand: e.candidate } });
+      };
+      scrTpc.ontrack = function (e) { openScrOv(e.streams[0]); };
+      scrTpc.setRemoteDescription(sdp).then(function () { return scrTpc.createAnswer(); })
+        .then(function (ans) { return scrTpc.setLocalDescription(ans).then(function () {
+          if (C.ch) C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'ans', cid: cid, sdp: ans } });
+        }); }).catch(function () { toast('화면 공유 연결에 실패했습니다.'); });
+    }
+    function openScrOv(stream) {
+      var ov = document.getElementById('scrOv');
+      if (!ov) {
+        ov = document.createElement('div'); ov.id = 'scrOv'; ov.className = 'scr-ov';
+        var vid = document.createElement('video'); vid.id = 'scrVid'; vid.autoplay = true; vid.playsInline = true; ov.appendChild(vid);
+        var ctrl = document.createElement('div'); ctrl.className = 'scr-ctrl';
+        ctrl.innerHTML = '<span class="scr-name" id="scrNm"></span>' +
+          '<button class="btn" id="scrStop" style="color:#fff;border-color:rgba(255,255,255,.4)">공유 종료</button>' +
+          '<button class="btn" id="scrFs" style="color:#fff;border-color:rgba(255,255,255,.4)">전체화면</button>';
+        ov.appendChild(ctrl); document.body.appendChild(ov);
+        document.getElementById('scrStop').onclick = function () {
+          if (C.ch) C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'stop', cid: scrTCid } });
+          closeScrOv();
+        };
+        document.getElementById('scrFs').onclick = function () {
+          var v = document.getElementById('scrVid'); if (v && v.requestFullscreen) v.requestFullscreen();
+        };
+      }
+      document.getElementById('scrVid').srcObject = stream;
+      var nm = document.getElementById('scrNm');
+      var r = C.roster && C.roster.find(function (x) { return x.cid === scrTCid; });
+      if (nm) nm.textContent = (r ? r.name : scrTCid) + ' 화면 공유 중';
+      ov.classList.add('show');
+    }
+    function closeScrOv() {
+      var ov = document.getElementById('scrOv'); if (ov) ov.classList.remove('show');
+      if (scrTpc) { scrTpc.close(); scrTpc = null; }
+      scrTCid = null;
     }
 
     /* 시작 */
