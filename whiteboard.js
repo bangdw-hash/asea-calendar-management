@@ -1342,6 +1342,8 @@
         if (p.t === 'ans' && scrPc) { scrPc.setRemoteDescription(p.sdp).catch(function () {}); }
         else if (p.t === 'deny') { toast('교수자가 화면 공유를 거절했습니다.'); scrStop(); }
         else if (p.t === 't_req') {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { if (S.ch) S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'deny_req', cid: cid, why: 'unsupported' } }); return; }
+          var oldq = document.querySelector('.scr-req'); if (oldq) oldq.remove();
           var card2 = document.createElement('div'); card2.className = 'scr-req';
           card2.innerHTML = '교수자가 <b>화면 공유</b>를 요청합니다.<div style="display:flex;gap:8px;margin-top:10px">' +
             '<button class="btn pri" id="scrReqOk">수락</button><button class="btn" id="scrReqNo">거절</button></div>';
@@ -1376,7 +1378,7 @@
           scrStream = stream;
           var btn = $('#sScrBtn'); if (btn) btn.classList.add('on');
           stream.getVideoTracks()[0].onended = scrStop;
-          scrPc = new RTCPeerConnection({ iceServers: [] });
+          scrPc = new RTCPeerConnection({ iceServers: ICE });
           stream.getTracks().forEach(function (t) { scrPc.addTrack(t, stream); });
           scrPc.oniceconnectionstatechange = function () {
             if (scrPc && (scrPc.iceConnectionState === 'disconnected' || scrPc.iceConnectionState === 'failed')) scrStop();
@@ -1416,6 +1418,8 @@
     }
     if (!S.name && !beam) askName();
   }
+
+  var ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
 
   /* ───────────── 교수자 화면 ───────────── */
   function Teacher() {
@@ -1524,7 +1528,7 @@
         '<div class="blk fold' + (store('wb_fd_st') === '0' ? ' shut' : '') + '"><h3 data-fold="st">' + ic('users', 15) + ' 학생 현황 <span class="fsum" id="fhSum"></span></h3><div class="stat"><button class="pill usr" id="bRoster" title="접속 학생 명단 보기" style="border:0;cursor:pointer">접속 <span id="stU">0</span>명</button>' +
         '<span class="pill got">이해 <span id="stG">0</span></span><span class="pill hard">어려움 <span id="stH">0</span></span>' +
         '<button class="btn sm" id="bSigR" title="현재 쪽의 이해도 신호를 모두 해제">' + ic('refresh', 14) + ' 이 쪽 초기화</button>' +
-        '<button class="btn sm" id="bStat">' + ic('chart', 14) + ' 쪽별 집계</button></div>' +
+        '<button class="btn sm pri" id="bPcView" title="접속 학생 목록에서 선택해 그 학생 PC 화면 보기">' + ic('monitor', 14) + ' 학생 PC 보기</button><button class="btn sm" id="bStat">' + ic('chart', 14) + ' 쪽별 집계</button></div>' +
         '<label class="chk"><input type="checkbox" id="tDl"> 학생 내려받기 허용 (PDF·첨부 자료)</label></div>' +
         '<div class="blk fold' + (store('wb_fd_tm') === '1' ? '' : ' shut') + '"><h3 data-fold="tm">' + ic('clock', 15) + ' 타이머 · 휴식 <span class="save" id="tmSt" style="margin-left:auto"></span></h3>' +
         '<div class="tm"><button class="btn" data-tm="5">휴식 5분</button><button class="btn" data-tm="10">10분</button><button class="btn" data-tm="15">15분</button><button class="btn" data-tm="20">20분</button><button class="btn red" id="tmOff">해제</button></div>' +
@@ -2154,21 +2158,35 @@
       }
       $('#bReq').onclick = function () { openBoard(); };
       $('#hReq').onclick = function () { openBoard(); };
-      $('#bRoster').onclick = function () {
-        var o = document.createElement('div'); o.className = 'modal';
-        o.innerHTML = '<div class="mbox card" style="width:min(420px,100%)"><div class="mh"><b>접속 학생 ' + C.names.length + '명</b><button class="btn sm icon" aria-label="닫기">' + ic('x', 16) + '</button></div><div class="mb">' +
-          (C.names.length
-            ? '<div class="roster">' + C.roster.slice().sort(function (a, b) { return (a.name||'').localeCompare(b.name||'', 'ko'); })
-                .map(function (r) { return '<span class="rn" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' + esc(r.name || '(이름 없음)') + '<button class="btn sm scr-call-btn" data-cid="' + esc(r.cid) + '" data-name="' + esc(r.name || '') + '" style="flex-shrink:0">' + ic('monitor', 13) + ' 화면 요청</button></span>'; })
-                .join('') + '</div>'
-            : '<p class="muted">접속한 학생이 없습니다.</p>') + '</div></div>';
-        document.body.appendChild(o);
+      var pcModal = null;
+      function pcRows() {
+        if (!C.roster.length) return '<p class="muted">접속한 학생이 없습니다.</p>';
+        return '<div class="pcl">' + C.roster.slice().sort(function (x, y) { return (x.name || '').localeCompare(y.name || '', 'ko'); }).map(function (r) {
+          var viewing = scrTCid === r.cid, st = viewing ? '화면 보는 중' : (scrPending === r.cid ? '응답 대기 중…' : (C.scrMsg && C.scrMsg[r.cid]) || '');
+          return '<div class="pr' + (viewing ? ' on' : '') + '"><b>' + esc(r.name || '(이름 없음)') + '</b><span class="stt">' + esc(st) + '</span>' +
+            '<button class="btn sm pri scr-call-btn" data-cid="' + esc(r.cid) + '" data-name="' + esc(r.name || '') + '">' + ic('monitor', 13) + ' ' + (viewing ? '다시 보기' : 'PC 화면 보기') + '</button></div>';
+        }).join('') + '</div>';
+      }
+      function pcRefresh() {
+        if (!pcModal) return;
+        var h = pcModal.querySelector('.mh b'); if (h) h.textContent = '접속 학생 ' + C.roster.length + '명 · 학생 PC 화면 보기';
+        pcModal.querySelector('.mb').innerHTML = pcRows();
+      }
+      C.pcRefresh = pcRefresh;
+      function openPcList() {
+        if (pcModal) pcModal.remove();
+        var o = pcModal = document.createElement('div'); o.className = 'modal';
+        o.innerHTML = '<div class="mbox card" style="width:min(460px,100%)"><div class="mh"><b></b><button class="btn sm icon" data-x aria-label="닫기">' + ic('x', 16) + '</button></div>' +
+          '<div class="mb"></div><div class="muted" style="padding:0 14px 12px">학생을 선택하면 해당 학생 PC에 공유 허용 창이 나타납니다. 학생이 허용해야 화면이 보이며, 같은 네트워크(공유기·학교망)에서 연결됩니다.</div></div>';
+        document.body.appendChild(o); pcRefresh();
         o.onclick = function (e) {
           var scrBtn = e.target.closest('.scr-call-btn');
-          if (scrBtn) { var tcid = scrBtn.dataset.cid, tname = scrBtn.dataset.name; o.remove(); sendScrReq(tcid, tname); return; }
-          if (e.target === o || e.target.closest('button')) o.remove();
+          if (scrBtn) { sendScrReq(scrBtn.dataset.cid, scrBtn.dataset.name); pcRefresh(); return; }
+          if (e.target === o || e.target.closest('[data-x]')) { o.remove(); pcModal = null; }
         };
-      };
+      }
+      $('#bRoster').onclick = openPcList;
+      $('#bPcView').onclick = openPcList;
 
       /* ── 수업 도구: 실습 단계 · 투표/퀴즈 · 제출 갤러리(우수 사례 공유) ── */
       C.tools = { subs: [], prog: [], vote: null, hws: [], rows: [] }; C.hwSel = null; C.hwChk = {}; C.toolsOpen = false; C.tab = 'steps'; C.subSeen = Date.now(); C.onlyStar = false;
@@ -2442,13 +2460,13 @@
         var nm = [], ro = [];
         Object.keys(st).forEach(function (k) { var ms = st[k].filter(function (m) { return m.role === 's'; }); if (ms.length) { n++; nm.push(ms[0].name || ''); ro.push({ cid: k, name: ms[0].name || '' }); } });
         C.names = nm; C.roster = ro;
-        C.users = n; $('#stU').textContent = n; paintHard();
+        C.users = n; $('#stU').textContent = n; paintHard(); if (C.pcRefresh) C.pcRefresh();
       });
       ch.on('broadcast', { event: 'scr' }, function (m) {
         var p = m && m.payload; if (!p) return;
         if (p.t === 'offer') { if (scrPending && scrPending === p.cid) { scrPending = null; acceptScr(p.cid, p.sdp); } else { showScrReq(p.cid, p.name, p.sdp); } }
         else if (p.t === 'end' && scrTCid === p.cid) { closeScrOv(); }
-        else if (p.t === 'deny_req' && scrPending === p.cid) { scrPending = null; toast('학생이 화면 공유 요청을 거절했습니다.'); }
+        else if (p.t === 'deny_req' && scrPending === p.cid) { scrPending = null; scrNote(p.cid, p.why === 'unsupported' ? '이 기기는 화면 공유 불가' : '거절함'); toast(p.why === 'unsupported' ? '학생 기기(모바일 등)가 화면 공유를 지원하지 않습니다.' : '학생이 화면 공유 요청을 거절했습니다.'); }
       });
       ch.subscribe(function (s) { if (s === 'SUBSCRIBED') ch.track({ role: 't' }); });
 
@@ -2476,8 +2494,10 @@
     }
     function acceptScr(cid, sdp) {
       scrTCid = cid;
-      scrTpc = new RTCPeerConnection({ iceServers: [] });
-      scrTpc.ontrack = function (e) { openScrOv(e.streams[0]); };
+      scrTpc = new RTCPeerConnection({ iceServers: ICE });
+      scrTpc.ontrack = function (e) { clearTimeout(scrReqTid); scrNote(cid, '화면 보는 중'); openScrOv(e.streams[0]); };
+      var connTid = setTimeout(function () { if (scrTpc && scrTpc.iceConnectionState !== 'connected' && scrTpc.iceConnectionState !== 'completed') { toast('학생 PC와 연결되지 않았습니다. 같은 네트워크인지, 학교망의 기기 간 통신 차단 여부를 확인해 주십시오.'); scrNote(cid, '연결 실패'); closeScrOv(); } }, 15000);
+      scrTpc.oniceconnectionstatechange = function () { if (!scrTpc) return; var st = scrTpc.iceConnectionState; if (st === 'connected' || st === 'completed') clearTimeout(connTid); else if (st === 'failed' || st === 'disconnected') { clearTimeout(connTid); toast('학생 PC 화면 연결이 끊어졌습니다.'); closeScrOv(); } };
       scrTpc.setRemoteDescription(sdp).then(function () { return scrTpc.createAnswer(); })
         .then(function (ans) {
           return scrTpc.setLocalDescription(ans).then(function () {
@@ -2525,12 +2545,16 @@
     function closeScrOv() {
       var ov = document.getElementById('scrOv'); if (ov) ov.classList.remove('show');
       if (scrTpc) { scrTpc.close(); scrTpc = null; }
-      scrTCid = null;
+      var lc = scrTCid; scrTCid = null; if (lc) scrNote(lc, ''); if (C.pcRefresh) C.pcRefresh();
     }
-    var scrPending = null;
+    var scrPending = null, scrReqTid = null;
+    function scrNote(cid, msg) { C.scrMsg = C.scrMsg || {}; C.scrMsg[cid] = msg; if (C.pcRefresh) C.pcRefresh(); }
     function sendScrReq(cid, name) {
       if (!C.ch) return;
-      scrPending = cid;
+      if (scrTCid) { C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'stop', cid: scrTCid } }); closeScrOv(); }
+      scrPending = cid; scrNote(cid, '응답 대기 중…');
+      clearTimeout(scrReqTid);
+      scrReqTid = setTimeout(function () { if (scrPending === cid) { scrPending = null; scrNote(cid, '응답 없음'); toast((name || '학생') + ' 학생이 60초 안에 응답하지 않았습니다.'); } }, 60000);
       C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 't_req', cid: cid } });
       toast((name || cid) + ' 학생에게 화면 공유를 요청했습니다.');
     }
