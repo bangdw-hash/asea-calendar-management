@@ -222,8 +222,34 @@
     var wrap = document.createElement('div'); wrap.className = 'pdfwrap';
     canvas.parentNode.insertBefore(wrap, canvas); wrap.appendChild(canvas);
     var tl = document.createElement('div'); tl.className = 'textLayer'; wrap.appendChild(tl);
+    var NS = 'http://www.w3.org/2000/svg';
+    var an = document.createElementNS(NS, 'svg'); an.setAttribute('class', 'anno'); an.setAttribute('viewBox', '0 0 1 1'); an.setAttribute('preserveAspectRatio', 'none'); wrap.appendChild(an);
+    var atx = document.createElement('div'); atx.className = 'annoTx'; wrap.appendChild(atx);
     var ptr = document.createElement('div'); ptr.className = 'ptr hide'; wrap.appendChild(ptr);
     var api = {};
+    /* 판서(펜·형광펜·글자): 좌표는 0~1 비율, 굵기·글자 크기는 쪽 너비 1000 기준 */
+    function renderAnno() {
+      var list = (api.annoGet && api.annoGet()) || [], u = (wrap.clientWidth || 1000) / 1000;
+      an.innerHTML = ''; atx.innerHTML = '';
+      list.forEach(function (it) {
+        if (it.k === 'tx') {
+          var d = document.createElement('div'); d.className = 'at'; d.textContent = it.t;
+          d.style.left = (it.x * 100) + '%'; d.style.top = (it.y * 100) + '%'; d.style.color = it.c; d.style.fontSize = (it.s * u) + 'px'; atx.appendChild(d); return;
+        }
+        if (!it.pts || !it.pts.length) return;
+        var p = document.createElementNS(NS, 'path');
+        var d2 = 'M' + it.pts[0][0] + ' ' + it.pts[0][1];
+        if (it.pts.length === 1) d2 += ' L' + (it.pts[0][0] + 0.0001) + ' ' + it.pts[0][1];
+        for (var i = 1; i < it.pts.length; i++) d2 += ' L' + it.pts[i][0] + ' ' + it.pts[i][1];
+        p.setAttribute('d', d2); p.setAttribute('fill', 'none'); p.setAttribute('stroke', it.c);
+        p.setAttribute('stroke-width', Math.max(1, it.w * u)); p.setAttribute('stroke-linecap', it.k === 'hl' ? 'butt' : 'round'); p.setAttribute('stroke-linejoin', 'round');
+        p.setAttribute('vector-effect', 'non-scaling-stroke');
+        if (it.k === 'hl') { p.setAttribute('stroke-opacity', '0.38'); p.style.mixBlendMode = 'multiply'; }
+        an.appendChild(p);
+      });
+    }
+    api.annoRender = renderAnno;
+    api.annoOn = function (on) { wrap.classList.toggle('anno-on', !!on); };
     function cur() { return Math.min(Math.max(n, 1), doc ? doc.numPages : 1); }
     function draw() {
       if (!doc) return;
@@ -255,6 +281,7 @@
             tlTask = window.pdfjsLib.renderTextLayer({ textContentSource: pg.streamTextContent(), container: tl, viewport: cssVp, textDivs: [] });
             tlTask.promise.catch(function () {});
           }
+          renderAnno();
         }).catch(function () {});
       }).catch(function () {});
     }
@@ -746,6 +773,7 @@
     setInterval(tick, 500);
 
     var viewer = Viewer($('#sStage'), $('#sCv'));
+    viewer.annoGet = function () { return (S.anno && S.anno[S.mat + ':' + S.cur]) || []; };
     bindZoom($('#sBar'), viewer);
     var thumbs = Thumbs($('#sThumbs'), function (p) { moveOwn(p); });
     var ids = {
@@ -1320,6 +1348,7 @@
         viewer.setPtr(p.x, p.y, !!p.on && here);
         clearTimeout(ptrTimer); ptrTimer = setTimeout(function () { viewer.setPtr(0, 0, false); }, 2500);
       } else if (p.t === 'clk') { if (S.mat === p.m && S.cur === p.p) viewer.ripple(p.x, p.y); }
+      else if (p.t === 'anno') { S.anno = S.anno || {}; S.anno[p.m + ':' + p.p] = p.list || []; if (S.mat === p.m && S.cur === p.p) viewer.annoRender(); }
       else if (p.t === 'timer') setTimer(p.sec, p.label);
       else if (p.t === 'rep') { if (p.c === cid) fetchThreads(); }
       else if (p.t === 'hw') fetchHw();
@@ -1549,6 +1578,7 @@
         '<div class="dropov hide" id="dropOv"><div>' + ic('upload', 40) + '<p>여기에 놓으면 올라갑니다</p><span>PDF·PPT(X)는 수업 자료로, 그 밖의 파일은 첨부 자료로 올립니다</span></div></div></div>';
 
       var viewer = Viewer($('#tStage'), $('#tCv'));
+      viewer.annoGet = function () { return (C.anno && C.anno[C.curMat + ':' + C.page]) || []; };
       bindZoom($('.bar', root), viewer);
       var thumbs = Thumbs($('#tThumbs'), function (p) { goPage(p); });
       var ed = $('#ed'); ed.innerHTML = sanitize(R.note);
@@ -1843,6 +1873,119 @@
         var q = viewer.norm(e); viewer.ripple(q.x, q.y); send({ t: 'clk', m: C.curMat, p: C.page, x: q.x, y: q.y });
       });
 
+
+      /* ── 판서 도구: 펜(P)·형광펜(H)·글자(T)·지우개(E)·레이저(L)·선택 해제(V/Esc), 색 1~5, 굵기 [ ], 되돌리기 Ctrl+Z, 이 쪽 지우기 Shift+Del ── */
+      C.anno = {}; C.tool = ''; C.ac = 0; C.aw = { pen: 3, hl: 22 }; C.aUndo = [];
+      var ACOL = [['#dc2626', '빨강'], ['#1A73E8', '파랑'], ['#16a34a', '초록'], ['#111827', '검정'], ['#facc15', '노랑']];
+      var TOOLS = { pen: ['edit', '펜', 'P'], hl: ['highlight', '형광펜', 'H'], tx: ['type', '글자', 'T'], er: ['eraser', '지우개', 'E'] };
+      var ab = document.createElement('div'); ab.className = 'anno-bar'; ab.id = 'annoBar';
+      ab.innerHTML = '<button class="btn sm" data-tool="" title="선택 해제 · 화면 이동 (V 또는 Esc)">이동 <kbd>V</kbd></button>' +
+        '<button class="btn sm" data-tool="pen" title="펜 (P)">펜 <kbd>P</kbd></button>' +
+        '<button class="btn sm" data-tool="hl" title="형광펜 (H)">형광펜 <kbd>H</kbd></button>' +
+        '<button class="btn sm" data-tool="tx" title="글자 입력 (T) · 클릭한 곳에 입력 후 Enter">글자 <kbd>T</kbd></button>' +
+        '<button class="btn sm" data-tool="er" title="지우개 (E)">지우개 <kbd>E</kbd></button>' +
+        '<button class="btn sm" data-tool="ptr" title="레이저 포인터 켜기/끄기 (L)">레이저 <kbd>L</kbd></button>' +
+        '<div class="ac">' + ACOL.map(function (c, i) { return '<button class="sw" data-ac="' + i + '" style="background:' + c[0] + '" title="' + c[1] + ' (' + (i + 1) + ')" aria-label="' + c[1] + '"></button>'; }).join('') + '</div>' +
+        '<div class="ac"><button class="btn sm" data-aw="-1" title="가늘게 ([)">−</button><button class="btn sm" data-aw="1" title="굵게 (])">+</button></div>' +
+        '<button class="btn sm" data-aundo title="되돌리기 (Ctrl+Z)">되돌리기</button>' +
+        '<button class="btn sm red" data-aclr title="이 쪽 판서 모두 지우기 (Shift+Delete)">쪽 지우기</button>';
+      document.body.appendChild(ab);
+      function aKey() { return C.curMat + ':' + C.page; }
+      function aList() { var k = aKey(); return C.anno[k] || (C.anno[k] = []); }
+      function aSend() { if (C.curMat) send({ t: 'anno', m: C.curMat, p: C.page, list: aList() }); }
+      function aSnap() { C.aUndo.push({ k: aKey(), l: JSON.parse(JSON.stringify(aList())) }); if (C.aUndo.length > 60) C.aUndo.shift(); }
+      function aPaint() {
+        $$('[data-tool]', ab).forEach(function (b) { var t = b.dataset.tool; b.classList.toggle('on', t === 'ptr' ? !!C.ptrOn : t === C.tool); });
+        $$('[data-ac]', ab).forEach(function (b) { b.classList.toggle('on', +b.dataset.ac === C.ac); });
+        viewer.annoOn(!!C.tool);
+      }
+      function setTool(t) {
+        if (t === 'ptr') { $('#tPtr').click(); aPaint(); return; }
+        C.tool = t || ''; closeTxIn();
+        if (C.tool && C.ptrOn) $('#tPtr').click();
+        if (C.tool === 'pen' && C.ac === 4) C.ac = 0;
+        aPaint();
+        if (C.tool) toast((TOOLS[C.tool] ? TOOLS[C.tool][1] : '') + ' 도구 · V 또는 Esc로 해제');
+      }
+      var txIn = null;
+      function closeTxIn() { if (txIn) { var i = txIn; txIn = null; i.remove(); } }
+      function aColor() { return ACOL[C.ac][0]; }
+      ab.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-tool')) setTool(b.dataset.tool);
+        else if (b.hasAttribute('data-ac')) { C.ac = +b.dataset.ac; aPaint(); }
+        else if (b.hasAttribute('data-aw')) bump(+b.dataset.aw);
+        else if (b.hasAttribute('data-aundo')) aUndo();
+        else if (b.hasAttribute('data-aclr')) aClear();
+      });
+      function bump(d) { var k = C.tool === 'hl' ? 'hl' : 'pen'; C.aw[k] = Math.max(1, Math.min(60, C.aw[k] + d * (k === 'hl' ? 4 : 1))); toast('굵기 ' + C.aw[k]); }
+      function aUndo() {
+        var u = C.aUndo.pop(); if (!u) { toast('되돌릴 판서가 없습니다.'); return; }
+        C.anno[u.k] = u.l; viewer.annoRender();
+        var parts = u.k.split(':'); send({ t: 'anno', m: parts[0], p: +parts[1], list: u.l });
+      }
+      function aClear() { if (!aList().length) return; aSnap(); C.anno[aKey()] = []; viewer.annoRender(); aSend(); }
+      aPaint(); $('#tPtr').addEventListener('click', aPaint);
+      var cur = null;
+      viewer.wrap.addEventListener('pointerdown', function (e) {
+        if (!C.tool || !C.curMat || e.button !== 0) return;
+        e.stopPropagation(); e.preventDefault();
+        var q = viewer.norm(e), list = aList();
+        if (C.tool === 'tx') {
+          closeTxIn();
+          var i = document.createElement('input'); i.className = 'annoIn'; i.style.left = (q.x * 100) + '%'; i.style.top = (q.y * 100) + '%'; i.style.color = aColor(); i.placeholder = '글자 입력 후 Enter';
+          viewer.wrap.appendChild(i); txIn = i; setTimeout(function () { i.focus(); }, 0);
+          var key = aKey(), done = false;
+          function commit(ok) {
+            if (done) return; done = true;
+            var v = i.value.trim(); txIn = null; i.remove();
+            if (ok && v && key === aKey()) { aSnap(); aList().push({ id: rid(6), k: 'tx', c: aColor(), s: 28 + (C.aw.pen - 3) * 4, x: +q.x.toFixed(4), y: +q.y.toFixed(4), t: v.slice(0, 200) }); viewer.annoRender(); aSend(); }
+          }
+          i.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Enter' && !ev.isComposing) commit(true); else if (ev.key === 'Escape') commit(false); });
+          i.addEventListener('blur', function () { commit(true); });
+          return;
+        }
+        try { viewer.wrap.setPointerCapture(e.pointerId); } catch (x) {}
+        aSnap();
+        if (C.tool === 'er') { cur = { er: 1 }; eraseAt(q); return; }
+        cur = { id: rid(6), k: C.tool, c: C.tool === 'hl' && C.ac === 3 ? '#facc15' : aColor(), w: C.aw[C.tool], pts: [[+q.x.toFixed(4), +q.y.toFixed(4)]] };
+        list.push(cur); viewer.annoRender();
+      });
+      function eraseAt(q) {
+        var l = aList(), n = l.length;
+        C.anno[aKey()] = l.filter(function (it) {
+          if (it.k === 'tx') return !(q.x >= it.x - 0.01 && q.x <= it.x + Math.max(0.05, it.t.length * it.s / 1000 * 0.9) && q.y >= it.y - 0.01 && q.y <= it.y + it.s / 1000 * 1.4);
+          return !it.pts.some(function (p) { return Math.hypot(p[0] - q.x, p[1] - q.y) < 0.018; });
+        });
+        if (C.anno[aKey()].length !== n) viewer.annoRender();
+      }
+      viewer.wrap.addEventListener('pointermove', function (e) {
+        if (!cur || !C.tool) return;
+        var q = viewer.norm(e);
+        if (cur.er) { eraseAt(q); return; }
+        var lp = cur.pts[cur.pts.length - 1];
+        if (Math.hypot(lp[0] - q.x, lp[1] - q.y) < 0.0015) return;
+        if (cur.k === 'hl' && e.shiftKey) { cur.pts = [cur.pts[0], [+q.x.toFixed(4), cur.pts[0][1]]]; } else cur.pts.push([+q.x.toFixed(4), +q.y.toFixed(4)]);
+        viewer.annoRender();
+      });
+      function aEnd() { if (!cur) return; var was = cur; cur = null; if (was.er || was.pts) { viewer.annoRender(); aSend(); } }
+      viewer.wrap.addEventListener('pointerup', aEnd); viewer.wrap.addEventListener('pointercancel', aEnd);
+      /* 늦게 들어온 학생을 위해 현재 쪽 판서를 주기적으로 다시 보냄 */
+      setInterval(function () { if (C.curMat && aList().length) aSend(); }, 8000);
+      document.addEventListener('keydown', function (e) {
+        var t = e.target; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
+        if (document.querySelector('.modal')) return;
+        var k = e.key, lk = k.length === 1 ? k.toLowerCase() : k;
+        if ((e.ctrlKey || e.metaKey) && lk === 'z') { e.preventDefault(); aUndo(); return; }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        var map = { p: 'pen', h: 'hl', t: 'tx', e: 'er', v: '', l: 'ptr', 'ㅔ': 'pen', 'ㅗ': 'hl', 'ㅅ': 'tx', 'ㄷ': 'er', 'ㅍ': '', 'ㅣ': 'ptr' };
+        if (Object.prototype.hasOwnProperty.call(map, lk)) { e.preventDefault(); setTool(map[lk]); return; }
+        if (k === 'Escape' && C.tool) { setTool(''); return; }
+        if (/^[1-5]$/.test(k) && C.tool) { C.ac = +k - 1; aPaint(); return; }
+        if (k === '[' || k === ']') { bump(k === ']' ? 1 : -1); return; }
+        if (k === 'Delete' && e.shiftKey) { e.preventDefault(); aClear(); }
+      });
+
       /* 타이머·휴식 (서버가 남은 시간을 계산하므로 컴퓨터 시계가 달라도 같은 시간이 표시됨) */
       function tickT() {
         var left = C.tEnd ? Math.ceil((C.tEnd - Date.now()) / 1000) : 0, st = $('#tmSt'), hm = $('#hTm');
@@ -1954,7 +2097,7 @@
       $('#hNext').onclick = function () { goPage(C.page + 1); };
       $('#hTh').onclick = function () { $('#tTh').click(); };
       document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && C.pres) exitPres(); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && C.pres && !document.fullscreenElement) exitPres(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && C.pres && !C.tool && !document.fullscreenElement) exitPres(); });
 
       /* 이해도 현황 · 어려움 경고 */
       function paintHard() {
