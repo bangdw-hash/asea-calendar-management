@@ -11,8 +11,9 @@
 }
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; }
-body { font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif; color:var(--ink); background:var(--bg); font-size:15px; -webkit-text-size-adjust:100%; }
-button, input { font:inherit; color:inherit; }
+body { font-family:'Pretendard','Pretendard Variable',-apple-system,'Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif; color:var(--ink); background:var(--bg); font-size:15px; -webkit-text-size-adjust:100%; }
+button, input, textarea, select { font:inherit; color:inherit; }
+#ed, .noteBox, .memoTa, .inp, .btn { font-family:inherit; }
 button { cursor:pointer; }
 .ic { display:inline-block; vertical-align:-3px; flex:none; }
 .hide { display:none !important; }
@@ -519,3 +520,35 @@ a.btn.pri { color:#fff; }
 /* 화면 공유 — 교수자 수락 카드 */
 .scr-req { position:fixed; bottom:80px; right:20px; padding:16px; z-index:2000; min-width:260px; background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sh-lg); transform:translateY(20px); opacity:0; transition:all .2s; }
 .scr-req.show { transform:none; opacity:1; }
+
+/* 노트 영역 상단 고정 */
+.t-right .noteblk { position:sticky; top:0; z-index:5; background:var(--card); flex:0 0 auto; height:58%; min-height:300px; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+.t-right .noteblk #ed { flex:1; min-height:0; }
+@media (max-width:900px) { .t-right .noteblk { height:auto; min-height:0; } .t-right .noteblk #ed { min-height:140px; max-height:34vh; } }
+.s-side { overflow-y:auto; }
+.sec.grow { min-height:220px; }
+.sec.grow > h3 { position:sticky; top:0; z-index:2; background:var(--card); }
+
+/* 학생 PC 보기 목록 */
+.pcl { display:flex; flex-direction:column; gap:6px; max-height:60vh; overflow:auto; }
+.pcl .pr { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--r); background:var(--card); }
+.pcl .pr.on { border-color:var(--primary); background:var(--primary-lt); }
+.pcl .pr b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pcl .pr .stt { font-size:12px; color:var(--ink2); }
+
+/* 판서 층 */
+.anno { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.annoTx { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.annoTx .at { position:absolute; font-weight:700; line-height:1.25; white-space:pre; text-shadow:0 0 2px rgba(255,255,255,.8); }
+.pdfwrap.anno-on .anno { pointer-events:auto; cursor:crosshair; touch-action:none; }
+.pdfwrap.anno-on .textLayer { pointer-events:none; }
+.annoIn { position:absolute; z-index:5; min-width:180px; height:34px; padding:0 8px; font-size:18px; font-weight:700; background:#fff; border:2px solid var(--primary); border-radius:var(--r); }
+.anno-bar { position:fixed; left:8px; top:50%; transform:translateY(-50%); z-index:65; display:flex; flex-direction:column; gap:4px; padding:6px; width:86px; background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sh-lg); }
+.anno-bar .btn { justify-content:space-between; width:100%; }
+.anno-bar kbd { font:inherit; font-size:11px; color:var(--ink3); border:1px solid var(--line); border-radius:var(--r); padding:0 4px; }
+.anno-bar .btn.on { background:var(--primary-lt); border-color:var(--primary); color:var(--primary-dk); }
+.anno-bar .ac { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; padding:2px 0; }
+.anno-bar .sw { width:20px; height:20px; border:2px solid #fff; box-shadow:0 0 0 1px var(--line); border-radius:var(--r); cursor:pointer; padding:0; }
+.anno-bar .sw.on { box-shadow:0 0 0 2px var(--primary); }
+.anno-bar .ac .btn { width:auto; flex:1; justify-content:center; }
+@media (max-width:900px) { .anno-bar { top:auto; bottom:8px; transform:none; flex-direction:row; flex-wrap:wrap; width:auto; max-width:96vw; left:50%; margin-left:-48vw; } .anno-bar .btn { width:auto; } }

@@ -222,8 +222,34 @@
     var wrap = document.createElement('div'); wrap.className = 'pdfwrap';
     canvas.parentNode.insertBefore(wrap, canvas); wrap.appendChild(canvas);
     var tl = document.createElement('div'); tl.className = 'textLayer'; wrap.appendChild(tl);
+    var NS = 'http://www.w3.org/2000/svg';
+    var an = document.createElementNS(NS, 'svg'); an.setAttribute('class', 'anno'); an.setAttribute('viewBox', '0 0 1 1'); an.setAttribute('preserveAspectRatio', 'none'); wrap.appendChild(an);
+    var atx = document.createElement('div'); atx.className = 'annoTx'; wrap.appendChild(atx);
     var ptr = document.createElement('div'); ptr.className = 'ptr hide'; wrap.appendChild(ptr);
     var api = {};
+    /* 판서(펜·형광펜·글자): 좌표는 0~1 비율, 굵기·글자 크기는 쪽 너비 1000 기준 */
+    function renderAnno() {
+      var list = (api.annoGet && api.annoGet()) || [], u = (wrap.clientWidth || 1000) / 1000;
+      an.innerHTML = ''; atx.innerHTML = '';
+      list.forEach(function (it) {
+        if (it.k === 'tx') {
+          var d = document.createElement('div'); d.className = 'at'; d.textContent = it.t;
+          d.style.left = (it.x * 100) + '%'; d.style.top = (it.y * 100) + '%'; d.style.color = it.c; d.style.fontSize = (it.s * u) + 'px'; atx.appendChild(d); return;
+        }
+        if (!it.pts || !it.pts.length) return;
+        var p = document.createElementNS(NS, 'path');
+        var d2 = 'M' + it.pts[0][0] + ' ' + it.pts[0][1];
+        if (it.pts.length === 1) d2 += ' L' + (it.pts[0][0] + 0.0001) + ' ' + it.pts[0][1];
+        for (var i = 1; i < it.pts.length; i++) d2 += ' L' + it.pts[i][0] + ' ' + it.pts[i][1];
+        p.setAttribute('d', d2); p.setAttribute('fill', 'none'); p.setAttribute('stroke', it.c);
+        p.setAttribute('stroke-width', Math.max(1, it.w * u)); p.setAttribute('stroke-linecap', it.k === 'hl' ? 'butt' : 'round'); p.setAttribute('stroke-linejoin', 'round');
+        p.setAttribute('vector-effect', 'non-scaling-stroke');
+        if (it.k === 'hl') { p.setAttribute('stroke-opacity', '0.38'); p.style.mixBlendMode = 'multiply'; }
+        an.appendChild(p);
+      });
+    }
+    api.annoRender = renderAnno;
+    api.annoOn = function (on) { wrap.classList.toggle('anno-on', !!on); };
     function cur() { return Math.min(Math.max(n, 1), doc ? doc.numPages : 1); }
     function draw() {
       if (!doc) return;
@@ -255,6 +281,7 @@
             tlTask = window.pdfjsLib.renderTextLayer({ textContentSource: pg.streamTextContent(), container: tl, viewport: cssVp, textDivs: [] });
             tlTask.promise.catch(function () {});
           }
+          renderAnno();
         }).catch(function () {});
       }).catch(function () {});
     }
@@ -746,6 +773,7 @@
     setInterval(tick, 500);
 
     var viewer = Viewer($('#sStage'), $('#sCv'));
+    viewer.annoGet = function () { return (S.anno && S.anno[S.mat + ':' + S.cur]) || []; };
     bindZoom($('#sBar'), viewer);
     var thumbs = Thumbs($('#sThumbs'), function (p) { moveOwn(p); });
     var ids = {
@@ -1320,6 +1348,7 @@
         viewer.setPtr(p.x, p.y, !!p.on && here);
         clearTimeout(ptrTimer); ptrTimer = setTimeout(function () { viewer.setPtr(0, 0, false); }, 2500);
       } else if (p.t === 'clk') { if (S.mat === p.m && S.cur === p.p) viewer.ripple(p.x, p.y); }
+      else if (p.t === 'anno') { S.anno = S.anno || {}; S.anno[p.m + ':' + p.p] = p.list || []; if (S.mat === p.m && S.cur === p.p) viewer.annoRender(); }
       else if (p.t === 'timer') setTimer(p.sec, p.label);
       else if (p.t === 'rep') { if (p.c === cid) fetchThreads(); }
       else if (p.t === 'hw') fetchHw();
@@ -1342,6 +1371,8 @@
         if (p.t === 'ans' && scrPc) { scrPc.setRemoteDescription(p.sdp).catch(function () {}); }
         else if (p.t === 'deny') { toast('교수자가 화면 공유를 거절했습니다.'); scrStop(); }
         else if (p.t === 't_req') {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { if (S.ch) S.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'deny_req', cid: cid, why: 'unsupported' } }); return; }
+          var oldq = document.querySelector('.scr-req'); if (oldq) oldq.remove();
           var card2 = document.createElement('div'); card2.className = 'scr-req';
           card2.innerHTML = '교수자가 <b>화면 공유</b>를 요청합니다.<div style="display:flex;gap:8px;margin-top:10px">' +
             '<button class="btn pri" id="scrReqOk">수락</button><button class="btn" id="scrReqNo">거절</button></div>';
@@ -1376,7 +1407,7 @@
           scrStream = stream;
           var btn = $('#sScrBtn'); if (btn) btn.classList.add('on');
           stream.getVideoTracks()[0].onended = scrStop;
-          scrPc = new RTCPeerConnection({ iceServers: [] });
+          scrPc = new RTCPeerConnection({ iceServers: ICE });
           stream.getTracks().forEach(function (t) { scrPc.addTrack(t, stream); });
           scrPc.oniceconnectionstatechange = function () {
             if (scrPc && (scrPc.iceConnectionState === 'disconnected' || scrPc.iceConnectionState === 'failed')) scrStop();
@@ -1416,6 +1447,8 @@
     }
     if (!S.name && !beam) askName();
   }
+
+  var ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
 
   /* ───────────── 교수자 화면 ───────────── */
   function Teacher() {
@@ -1524,7 +1557,7 @@
         '<div class="blk fold' + (store('wb_fd_st') === '0' ? ' shut' : '') + '"><h3 data-fold="st">' + ic('users', 15) + ' 학생 현황 <span class="fsum" id="fhSum"></span></h3><div class="stat"><button class="pill usr" id="bRoster" title="접속 학생 명단 보기" style="border:0;cursor:pointer">접속 <span id="stU">0</span>명</button>' +
         '<span class="pill got">이해 <span id="stG">0</span></span><span class="pill hard">어려움 <span id="stH">0</span></span>' +
         '<button class="btn sm" id="bSigR" title="현재 쪽의 이해도 신호를 모두 해제">' + ic('refresh', 14) + ' 이 쪽 초기화</button>' +
-        '<button class="btn sm" id="bStat">' + ic('chart', 14) + ' 쪽별 집계</button></div>' +
+        '<button class="btn sm pri" id="bPcView" title="접속 학생 목록에서 선택해 그 학생 PC 화면 보기">' + ic('monitor', 14) + ' 학생 PC 보기</button><button class="btn sm" id="bStat">' + ic('chart', 14) + ' 쪽별 집계</button></div>' +
         '<label class="chk"><input type="checkbox" id="tDl"> 학생 내려받기 허용 (PDF·첨부 자료)</label></div>' +
         '<div class="blk fold' + (store('wb_fd_tm') === '1' ? '' : ' shut') + '"><h3 data-fold="tm">' + ic('clock', 15) + ' 타이머 · 휴식 <span class="save" id="tmSt" style="margin-left:auto"></span></h3>' +
         '<div class="tm"><button class="btn" data-tm="5">휴식 5분</button><button class="btn" data-tm="10">10분</button><button class="btn" data-tm="15">15분</button><button class="btn" data-tm="20">20분</button><button class="btn red" id="tmOff">해제</button></div>' +
@@ -1545,6 +1578,7 @@
         '<div class="dropov hide" id="dropOv"><div>' + ic('upload', 40) + '<p>여기에 놓으면 올라갑니다</p><span>PDF·PPT(X)는 수업 자료로, 그 밖의 파일은 첨부 자료로 올립니다</span></div></div></div>';
 
       var viewer = Viewer($('#tStage'), $('#tCv'));
+      viewer.annoGet = function () { return (C.anno && C.anno[C.curMat + ':' + C.page]) || []; };
       bindZoom($('.bar', root), viewer);
       var thumbs = Thumbs($('#tThumbs'), function (p) { goPage(p); });
       var ed = $('#ed'); ed.innerHTML = sanitize(R.note);
@@ -1839,6 +1873,119 @@
         var q = viewer.norm(e); viewer.ripple(q.x, q.y); send({ t: 'clk', m: C.curMat, p: C.page, x: q.x, y: q.y });
       });
 
+
+      /* ── 판서 도구: 펜(P)·형광펜(H)·글자(T)·지우개(E)·레이저(L)·선택 해제(V/Esc), 색 1~5, 굵기 [ ], 되돌리기 Ctrl+Z, 이 쪽 지우기 Shift+Del ── */
+      C.anno = {}; C.tool = ''; C.ac = 0; C.aw = { pen: 3, hl: 22 }; C.aUndo = [];
+      var ACOL = [['#dc2626', '빨강'], ['#1A73E8', '파랑'], ['#16a34a', '초록'], ['#111827', '검정'], ['#facc15', '노랑']];
+      var TOOLS = { pen: ['edit', '펜', 'P'], hl: ['highlight', '형광펜', 'H'], tx: ['type', '글자', 'T'], er: ['eraser', '지우개', 'E'] };
+      var ab = document.createElement('div'); ab.className = 'anno-bar'; ab.id = 'annoBar';
+      ab.innerHTML = '<button class="btn sm" data-tool="" title="선택 해제 · 화면 이동 (V 또는 Esc)">이동 <kbd>V</kbd></button>' +
+        '<button class="btn sm" data-tool="pen" title="펜 (P)">펜 <kbd>P</kbd></button>' +
+        '<button class="btn sm" data-tool="hl" title="형광펜 (H)">형광펜 <kbd>H</kbd></button>' +
+        '<button class="btn sm" data-tool="tx" title="글자 입력 (T) · 클릭한 곳에 입력 후 Enter">글자 <kbd>T</kbd></button>' +
+        '<button class="btn sm" data-tool="er" title="지우개 (E)">지우개 <kbd>E</kbd></button>' +
+        '<button class="btn sm" data-tool="ptr" title="레이저 포인터 켜기/끄기 (L)">레이저 <kbd>L</kbd></button>' +
+        '<div class="ac">' + ACOL.map(function (c, i) { return '<button class="sw" data-ac="' + i + '" style="background:' + c[0] + '" title="' + c[1] + ' (' + (i + 1) + ')" aria-label="' + c[1] + '"></button>'; }).join('') + '</div>' +
+        '<div class="ac"><button class="btn sm" data-aw="-1" title="가늘게 ([)">−</button><button class="btn sm" data-aw="1" title="굵게 (])">+</button></div>' +
+        '<button class="btn sm" data-aundo title="되돌리기 (Ctrl+Z)">되돌리기</button>' +
+        '<button class="btn sm red" data-aclr title="이 쪽 판서 모두 지우기 (Shift+Delete)">쪽 지우기</button>';
+      document.body.appendChild(ab);
+      function aKey() { return C.curMat + ':' + C.page; }
+      function aList() { var k = aKey(); return C.anno[k] || (C.anno[k] = []); }
+      function aSend() { if (C.curMat) send({ t: 'anno', m: C.curMat, p: C.page, list: aList() }); }
+      function aSnap() { C.aUndo.push({ k: aKey(), l: JSON.parse(JSON.stringify(aList())) }); if (C.aUndo.length > 60) C.aUndo.shift(); }
+      function aPaint() {
+        $$('[data-tool]', ab).forEach(function (b) { var t = b.dataset.tool; b.classList.toggle('on', t === 'ptr' ? !!C.ptrOn : t === C.tool); });
+        $$('[data-ac]', ab).forEach(function (b) { b.classList.toggle('on', +b.dataset.ac === C.ac); });
+        viewer.annoOn(!!C.tool);
+      }
+      function setTool(t) {
+        if (t === 'ptr') { $('#tPtr').click(); aPaint(); return; }
+        C.tool = t || ''; closeTxIn();
+        if (C.tool && C.ptrOn) $('#tPtr').click();
+        if (C.tool === 'pen' && C.ac === 4) C.ac = 0;
+        aPaint();
+        if (C.tool) toast((TOOLS[C.tool] ? TOOLS[C.tool][1] : '') + ' 도구 · V 또는 Esc로 해제');
+      }
+      var txIn = null;
+      function closeTxIn() { if (txIn) { var i = txIn; txIn = null; i.remove(); } }
+      function aColor() { return ACOL[C.ac][0]; }
+      ab.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-tool')) setTool(b.dataset.tool);
+        else if (b.hasAttribute('data-ac')) { C.ac = +b.dataset.ac; aPaint(); }
+        else if (b.hasAttribute('data-aw')) bump(+b.dataset.aw);
+        else if (b.hasAttribute('data-aundo')) aUndo();
+        else if (b.hasAttribute('data-aclr')) aClear();
+      });
+      function bump(d) { var k = C.tool === 'hl' ? 'hl' : 'pen'; C.aw[k] = Math.max(1, Math.min(60, C.aw[k] + d * (k === 'hl' ? 4 : 1))); toast('굵기 ' + C.aw[k]); }
+      function aUndo() {
+        var u = C.aUndo.pop(); if (!u) { toast('되돌릴 판서가 없습니다.'); return; }
+        C.anno[u.k] = u.l; viewer.annoRender();
+        var parts = u.k.split(':'); send({ t: 'anno', m: parts[0], p: +parts[1], list: u.l });
+      }
+      function aClear() { if (!aList().length) return; aSnap(); C.anno[aKey()] = []; viewer.annoRender(); aSend(); }
+      aPaint(); $('#tPtr').addEventListener('click', aPaint);
+      var cur = null;
+      viewer.wrap.addEventListener('pointerdown', function (e) {
+        if (!C.tool || !C.curMat || e.button !== 0) return;
+        e.stopPropagation(); e.preventDefault();
+        var q = viewer.norm(e), list = aList();
+        if (C.tool === 'tx') {
+          closeTxIn();
+          var i = document.createElement('input'); i.className = 'annoIn'; i.style.left = (q.x * 100) + '%'; i.style.top = (q.y * 100) + '%'; i.style.color = aColor(); i.placeholder = '글자 입력 후 Enter';
+          viewer.wrap.appendChild(i); txIn = i; setTimeout(function () { i.focus(); }, 0);
+          var key = aKey(), done = false;
+          function commit(ok) {
+            if (done) return; done = true;
+            var v = i.value.trim(); txIn = null; i.remove();
+            if (ok && v && key === aKey()) { aSnap(); aList().push({ id: rid(6), k: 'tx', c: aColor(), s: 28 + (C.aw.pen - 3) * 4, x: +q.x.toFixed(4), y: +q.y.toFixed(4), t: v.slice(0, 200) }); viewer.annoRender(); aSend(); }
+          }
+          i.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Enter' && !ev.isComposing) commit(true); else if (ev.key === 'Escape') commit(false); });
+          i.addEventListener('blur', function () { commit(true); });
+          return;
+        }
+        try { viewer.wrap.setPointerCapture(e.pointerId); } catch (x) {}
+        aSnap();
+        if (C.tool === 'er') { cur = { er: 1 }; eraseAt(q); return; }
+        cur = { id: rid(6), k: C.tool, c: C.tool === 'hl' && C.ac === 3 ? '#facc15' : aColor(), w: C.aw[C.tool], pts: [[+q.x.toFixed(4), +q.y.toFixed(4)]] };
+        list.push(cur); viewer.annoRender();
+      });
+      function eraseAt(q) {
+        var l = aList(), n = l.length;
+        C.anno[aKey()] = l.filter(function (it) {
+          if (it.k === 'tx') return !(q.x >= it.x - 0.01 && q.x <= it.x + Math.max(0.05, it.t.length * it.s / 1000 * 0.9) && q.y >= it.y - 0.01 && q.y <= it.y + it.s / 1000 * 1.4);
+          return !it.pts.some(function (p) { return Math.hypot(p[0] - q.x, p[1] - q.y) < 0.018; });
+        });
+        if (C.anno[aKey()].length !== n) viewer.annoRender();
+      }
+      viewer.wrap.addEventListener('pointermove', function (e) {
+        if (!cur || !C.tool) return;
+        var q = viewer.norm(e);
+        if (cur.er) { eraseAt(q); return; }
+        var lp = cur.pts[cur.pts.length - 1];
+        if (Math.hypot(lp[0] - q.x, lp[1] - q.y) < 0.0015) return;
+        if (cur.k === 'hl' && e.shiftKey) { cur.pts = [cur.pts[0], [+q.x.toFixed(4), cur.pts[0][1]]]; } else cur.pts.push([+q.x.toFixed(4), +q.y.toFixed(4)]);
+        viewer.annoRender();
+      });
+      function aEnd() { if (!cur) return; var was = cur; cur = null; if (was.er || was.pts) { viewer.annoRender(); aSend(); } }
+      viewer.wrap.addEventListener('pointerup', aEnd); viewer.wrap.addEventListener('pointercancel', aEnd);
+      /* 늦게 들어온 학생을 위해 현재 쪽 판서를 주기적으로 다시 보냄 */
+      setInterval(function () { if (C.curMat && aList().length) aSend(); }, 8000);
+      document.addEventListener('keydown', function (e) {
+        var t = e.target; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
+        if (document.querySelector('.modal')) return;
+        var k = e.key, lk = k.length === 1 ? k.toLowerCase() : k;
+        if ((e.ctrlKey || e.metaKey) && lk === 'z') { e.preventDefault(); aUndo(); return; }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        var map = { p: 'pen', h: 'hl', t: 'tx', e: 'er', v: '', l: 'ptr', 'ㅔ': 'pen', 'ㅗ': 'hl', 'ㅅ': 'tx', 'ㄷ': 'er', 'ㅍ': '', 'ㅣ': 'ptr' };
+        if (Object.prototype.hasOwnProperty.call(map, lk)) { e.preventDefault(); setTool(map[lk]); return; }
+        if (k === 'Escape' && C.tool) { setTool(''); return; }
+        if (/^[1-5]$/.test(k) && C.tool) { C.ac = +k - 1; aPaint(); return; }
+        if (k === '[' || k === ']') { bump(k === ']' ? 1 : -1); return; }
+        if (k === 'Delete' && e.shiftKey) { e.preventDefault(); aClear(); }
+      });
+
       /* 타이머·휴식 (서버가 남은 시간을 계산하므로 컴퓨터 시계가 달라도 같은 시간이 표시됨) */
       function tickT() {
         var left = C.tEnd ? Math.ceil((C.tEnd - Date.now()) / 1000) : 0, st = $('#tmSt'), hm = $('#hTm');
@@ -1950,7 +2097,7 @@
       $('#hNext').onclick = function () { goPage(C.page + 1); };
       $('#hTh').onclick = function () { $('#tTh').click(); };
       document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && C.pres) exitPres(); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && C.pres && !document.fullscreenElement) exitPres(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && C.pres && !C.tool && !document.fullscreenElement) exitPres(); });
 
       /* 이해도 현황 · 어려움 경고 */
       function paintHard() {
@@ -2154,21 +2301,35 @@
       }
       $('#bReq').onclick = function () { openBoard(); };
       $('#hReq').onclick = function () { openBoard(); };
-      $('#bRoster').onclick = function () {
-        var o = document.createElement('div'); o.className = 'modal';
-        o.innerHTML = '<div class="mbox card" style="width:min(420px,100%)"><div class="mh"><b>접속 학생 ' + C.names.length + '명</b><button class="btn sm icon" aria-label="닫기">' + ic('x', 16) + '</button></div><div class="mb">' +
-          (C.names.length
-            ? '<div class="roster">' + C.roster.slice().sort(function (a, b) { return (a.name||'').localeCompare(b.name||'', 'ko'); })
-                .map(function (r) { return '<span class="rn" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' + esc(r.name || '(이름 없음)') + '<button class="btn sm scr-call-btn" data-cid="' + esc(r.cid) + '" data-name="' + esc(r.name || '') + '" style="flex-shrink:0">' + ic('monitor', 13) + ' 화면 요청</button></span>'; })
-                .join('') + '</div>'
-            : '<p class="muted">접속한 학생이 없습니다.</p>') + '</div></div>';
-        document.body.appendChild(o);
+      var pcModal = null;
+      function pcRows() {
+        if (!C.roster.length) return '<p class="muted">접속한 학생이 없습니다.</p>';
+        return '<div class="pcl">' + C.roster.slice().sort(function (x, y) { return (x.name || '').localeCompare(y.name || '', 'ko'); }).map(function (r) {
+          var viewing = scrTCid === r.cid, st = viewing ? '화면 보는 중' : (scrPending === r.cid ? '응답 대기 중…' : (C.scrMsg && C.scrMsg[r.cid]) || '');
+          return '<div class="pr' + (viewing ? ' on' : '') + '"><b>' + esc(r.name || '(이름 없음)') + '</b><span class="stt">' + esc(st) + '</span>' +
+            '<button class="btn sm pri scr-call-btn" data-cid="' + esc(r.cid) + '" data-name="' + esc(r.name || '') + '">' + ic('monitor', 13) + ' ' + (viewing ? '다시 보기' : 'PC 화면 보기') + '</button></div>';
+        }).join('') + '</div>';
+      }
+      function pcRefresh() {
+        if (!pcModal) return;
+        var h = pcModal.querySelector('.mh b'); if (h) h.textContent = '접속 학생 ' + C.roster.length + '명 · 학생 PC 화면 보기';
+        pcModal.querySelector('.mb').innerHTML = pcRows();
+      }
+      C.pcRefresh = pcRefresh;
+      function openPcList() {
+        if (pcModal) pcModal.remove();
+        var o = pcModal = document.createElement('div'); o.className = 'modal';
+        o.innerHTML = '<div class="mbox card" style="width:min(460px,100%)"><div class="mh"><b></b><button class="btn sm icon" data-x aria-label="닫기">' + ic('x', 16) + '</button></div>' +
+          '<div class="mb"></div><div class="muted" style="padding:0 14px 12px">학생을 선택하면 해당 학생 PC에 공유 허용 창이 나타납니다. 학생이 허용해야 화면이 보이며, 같은 네트워크(공유기·학교망)에서 연결됩니다.</div></div>';
+        document.body.appendChild(o); pcRefresh();
         o.onclick = function (e) {
           var scrBtn = e.target.closest('.scr-call-btn');
-          if (scrBtn) { var tcid = scrBtn.dataset.cid, tname = scrBtn.dataset.name; o.remove(); sendScrReq(tcid, tname); return; }
-          if (e.target === o || e.target.closest('button')) o.remove();
+          if (scrBtn) { sendScrReq(scrBtn.dataset.cid, scrBtn.dataset.name); pcRefresh(); return; }
+          if (e.target === o || e.target.closest('[data-x]')) { o.remove(); pcModal = null; }
         };
-      };
+      }
+      $('#bRoster').onclick = openPcList;
+      $('#bPcView').onclick = openPcList;
 
       /* ── 수업 도구: 실습 단계 · 투표/퀴즈 · 제출 갤러리(우수 사례 공유) ── */
       C.tools = { subs: [], prog: [], vote: null, hws: [], rows: [] }; C.hwSel = null; C.hwChk = {}; C.toolsOpen = false; C.tab = 'steps'; C.subSeen = Date.now(); C.onlyStar = false;
@@ -2442,13 +2603,13 @@
         var nm = [], ro = [];
         Object.keys(st).forEach(function (k) { var ms = st[k].filter(function (m) { return m.role === 's'; }); if (ms.length) { n++; nm.push(ms[0].name || ''); ro.push({ cid: k, name: ms[0].name || '' }); } });
         C.names = nm; C.roster = ro;
-        C.users = n; $('#stU').textContent = n; paintHard();
+        C.users = n; $('#stU').textContent = n; paintHard(); if (C.pcRefresh) C.pcRefresh();
       });
       ch.on('broadcast', { event: 'scr' }, function (m) {
         var p = m && m.payload; if (!p) return;
         if (p.t === 'offer') { if (scrPending && scrPending === p.cid) { scrPending = null; acceptScr(p.cid, p.sdp); } else { showScrReq(p.cid, p.name, p.sdp); } }
         else if (p.t === 'end' && scrTCid === p.cid) { closeScrOv(); }
-        else if (p.t === 'deny_req' && scrPending === p.cid) { scrPending = null; toast('학생이 화면 공유 요청을 거절했습니다.'); }
+        else if (p.t === 'deny_req' && scrPending === p.cid) { scrPending = null; scrNote(p.cid, p.why === 'unsupported' ? '이 기기는 화면 공유 불가' : '거절함'); toast(p.why === 'unsupported' ? '학생 기기(모바일 등)가 화면 공유를 지원하지 않습니다.' : '학생이 화면 공유 요청을 거절했습니다.'); }
       });
       ch.subscribe(function (s) { if (s === 'SUBSCRIBED') ch.track({ role: 't' }); });
 
@@ -2476,8 +2637,10 @@
     }
     function acceptScr(cid, sdp) {
       scrTCid = cid;
-      scrTpc = new RTCPeerConnection({ iceServers: [] });
-      scrTpc.ontrack = function (e) { openScrOv(e.streams[0]); };
+      scrTpc = new RTCPeerConnection({ iceServers: ICE });
+      scrTpc.ontrack = function (e) { clearTimeout(scrReqTid); scrNote(cid, '화면 보는 중'); openScrOv(e.streams[0]); };
+      var connTid = setTimeout(function () { if (scrTpc && scrTpc.iceConnectionState !== 'connected' && scrTpc.iceConnectionState !== 'completed') { toast('학생 PC와 연결되지 않았습니다. 같은 네트워크인지, 학교망의 기기 간 통신 차단 여부를 확인해 주십시오.'); scrNote(cid, '연결 실패'); closeScrOv(); } }, 15000);
+      scrTpc.oniceconnectionstatechange = function () { if (!scrTpc) return; var st = scrTpc.iceConnectionState; if (st === 'connected' || st === 'completed') clearTimeout(connTid); else if (st === 'failed' || st === 'disconnected') { clearTimeout(connTid); toast('학생 PC 화면 연결이 끊어졌습니다.'); closeScrOv(); } };
       scrTpc.setRemoteDescription(sdp).then(function () { return scrTpc.createAnswer(); })
         .then(function (ans) {
           return scrTpc.setLocalDescription(ans).then(function () {
@@ -2525,12 +2688,16 @@
     function closeScrOv() {
       var ov = document.getElementById('scrOv'); if (ov) ov.classList.remove('show');
       if (scrTpc) { scrTpc.close(); scrTpc = null; }
-      scrTCid = null;
+      var lc = scrTCid; scrTCid = null; if (lc) scrNote(lc, ''); if (C.pcRefresh) C.pcRefresh();
     }
-    var scrPending = null;
+    var scrPending = null, scrReqTid = null;
+    function scrNote(cid, msg) { C.scrMsg = C.scrMsg || {}; C.scrMsg[cid] = msg; if (C.pcRefresh) C.pcRefresh(); }
     function sendScrReq(cid, name) {
       if (!C.ch) return;
-      scrPending = cid;
+      if (scrTCid) { C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 'stop', cid: scrTCid } }); closeScrOv(); }
+      scrPending = cid; scrNote(cid, '응답 대기 중…');
+      clearTimeout(scrReqTid);
+      scrReqTid = setTimeout(function () { if (scrPending === cid) { scrPending = null; scrNote(cid, '응답 없음'); toast((name || '학생') + ' 학생이 60초 안에 응답하지 않았습니다.'); } }, 60000);
       C.ch.send({ type: 'broadcast', event: 'scr', payload: { t: 't_req', cid: cid } });
       toast((name || cid) + ' 학생에게 화면 공유를 요청했습니다.');
     }
