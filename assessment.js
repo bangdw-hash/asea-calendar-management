@@ -2301,11 +2301,22 @@ window.AssessmentModule = (function () {
     S.email = (email || '').trim();
   }
 
+  // 관리자 보고용 바로가기: ?admin=1 (관리자 계정으로 로그인된 경우에만 적용)
+  function wantsAdminShortcut() {
+    try { return new URLSearchParams(location.search).get('admin') === '1'; } catch (e) { return false; }
+  }
+
   // 로그인 후 초기 부트: 프로필/폼 로드 → 렌더
   function boot() {
     if (!S.email) { render(); return; }
     S.profile = loadProfileLocal();
     S.consent = loadConsentLocal();
+    if (isAdmin() && wantsAdminShortcut()) {
+      S.view = 'admin';
+      loadAdmin();
+      render();
+      return;
+    }
     ensureFormLoaded().then(function () {
       render();               // 캐시로 즉시 표시
       pullFromCloud().then(function () {
