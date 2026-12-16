@@ -367,7 +367,7 @@ tr.cr:hover td{background:var(--accent-lt)!important}
 <div id="main">
   <div id="demo-banner" class="demo-banner" style="display:none">
     <svg viewBox="0 0 14 14" fill="currentColor"><path d="M7 1a6 6 0 100 12A6 6 0 007 1zm0 9.5a.75.75 0 110-1.5.75.75 0 010 1.5zm.75-3.25a.75.75 0 01-1.5 0V4.5a.75.75 0 011.5 0v2.75z"/></svg>
-    데모 모드 — 실제 DB 연결 없이 샘플 데이터로 화면을 탐색 중입니다. 메뉴·버튼 우클릭으로 개발 피드백을 등록할 수 있습니다.
+    데모 모드 — 실제 DB와 연결되지 않은 가상 샘플 데이터(입소자 약 70명)로 모든 메뉴를 관리자 권한으로 체험 중입니다. 입력·수정 내용은 저장되지 않습니다. 메뉴·버튼 우클릭으로 개발 피드백을 등록할 수 있습니다.
     <span style="margin-left:auto;cursor:pointer;text-decoration:underline" onclick="doLogout()">로그인으로 돌아가기</span>
   </div>
   <div id="topbar">
@@ -611,6 +611,7 @@ let C={residents:[],buildings:[],payments:[],re:[],notifs:[]};
 let editRid=null,editREid=null;
 
 async function rpc(fn,p={}){
+  if(IS_DEMO&&p&&p.p_token==='demo')return demoRpc(fn,p);
   const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',
     headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},
     body:JSON.stringify(p)});
@@ -671,6 +672,7 @@ async function startApp(){
 }
 
 async function loadAll(){
+  if(IS_DEMO){demoSync();return;}
   const [res,pay,re]=await Promise.all([
     rpc('dorm_list_residents',{p_token:S.token}),
     rpc('dorm_list_payments',{p_token:S.token}),
@@ -1052,7 +1054,7 @@ function pgOT(){
   <div class="grid-2" style="margin-bottom:16px">
     <div class="card"><div class="card-title">OT 세션 관리</div>
       <div class="alert alert-info" style="font-size:12px;margin-bottom:12px">카카오 알림톡 연동 준비 중. 현재 SMS·앱 내 알림으로 발송합니다.</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:12px">등록된 OT 세션이 없습니다.</div>
+      ${otSessionsHtml()}
       <button class="btn btn-primary btn-sm" onclick="alert('OT 세션 등록 기능 준비 중')">+ OT 세션 등록</button>
     </div>
     <div class="card"><div class="card-title">벌점 현황 (누적)</div>
@@ -1066,7 +1068,7 @@ function pgOT(){
   </div>
   <div class="card" style="padding:0;overflow:hidden"><table><thead><tr>
     <th>이름</th><th>학번</th><th>건물</th><th class="text-right">점수</th><th>사유</th><th>일시</th>
-  </tr></thead><tbody><tr><td colspan="6" class="empty">벌점 기록 없음</td></tr></tbody></table></div>`;
+  </tr></thead><tbody>${penRowsHtml()}</tbody></table></div>`;
 }
 
 /* ── UTILITY ── */
@@ -1089,7 +1091,7 @@ function pgUtility(){
     <button class="btn btn-primary btn-sm" onclick="saveUtil()">저장</button>
     <div id="ul-alert" style="margin-top:10px"></div>
   </div>
-  <div class="card"><div class="card-title">공과금 내역</div><div class="empty">데이터를 불러오는 중…</div></div>`;
+  <div class="card" id="ul-hist"><div class="card-title">공과금 내역</div>${utilHistHtml()}</div>`;
 }
 async function saveUtil(){
   const d=await rpc('dorm_upsert_utility',{p_token:S.token,
@@ -1102,6 +1104,7 @@ async function saveUtil(){
     p_etc:parseInt(document.getElementById('ul-etc').value)||0,
     p_notes:document.getElementById('ul-note').value});
   document.getElementById('ul-alert').innerHTML=`<div class="alert ${d&&d.ok?'alert-ok':'alert-err'}">${d&&d.ok?'저장됨.':'저장 실패.'}</div>`;
+  if(IS_DEMO){const h=document.getElementById('ul-hist');if(h)h.innerHTML='<div class="card-title">공과금 내역</div>'+utilHistHtml();}
 }
 
 /* ── REAL ESTATE ── */
@@ -1220,9 +1223,8 @@ function stab(t){
 }
 async function loadStaffTable(){
   try{
-    const r=await fetch(`${SB}/rest/v1/dorm.staff_accounts?select=id,username,display_name,affiliation,phone,role,is_approved&order=created_at`,
-      {headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
-    const list=await r.json();
+    const list=IS_DEMO?D.staff:await (await fetch(`${SB}/rest/v1/dorm.staff_accounts?select=id,username,display_name,affiliation,phone,role,is_approved&order=created_at`,
+      {headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}})).json();
     const b=document.getElementById('staff-body');if(!b)return;
     if(!Array.isArray(list)||!list.length){b.innerHTML='<tr><td colspan="7" class="empty">직원 없음</td></tr>';return;}
     b.innerHTML=list.map(s=>`<tr>
@@ -1371,42 +1373,146 @@ async function saveRealEstate(){
   else alert('저장 실패');
 }
 
-/* ── DEMO MODE ── */
-const DEMO_RESIDENTS=[
-  {id:'d1',name:'김지수',student_no:'20240101',class_name:'항공서비스과 1반',type:'regular',phone:'010-1111-2222',building_name:'진수빌딩',building_id:2,room_no:'301호',entry_date:'2026-03-02',exit_date:'2026-08-31',unit_price:350000,deposit:500000,penalty_count:0,paid_total:700000},
-  {id:'d2',name:'박서연',student_no:'20240202',class_name:'항공서비스과 2반',type:'regular',phone:'010-3333-4444',building_name:'비버하우스',building_id:3,room_no:'205호',entry_date:'2026-03-02',exit_date:'2026-08-31',unit_price:320000,deposit:400000,penalty_count:2,paid_total:320000},
-  {id:'d3',name:'이민준',student_no:'20240303',class_name:'항공정비과 1반',type:'consign',phone:'010-5555-6666',building_name:'부경기숙사',building_id:1,room_no:'115호',entry_date:'2026-03-02',exit_date:'2026-08-31',unit_price:0,deposit:0,penalty_count:0,paid_total:0},
-  {id:'d4',name:'최예린',student_no:'20230101',class_name:'항공서비스과 3반',type:'regular',phone:'010-7777-8888',building_name:'진수빌딩',building_id:2,room_no:'402호',entry_date:'2025-09-01',exit_date:'2026-08-31',unit_price:350000,deposit:500000,penalty_count:1,paid_total:1050000},
-  {id:'d5',name:'정하늘',student_no:'20240404',class_name:'항공운항과',type:'regular',phone:'010-9999-0000',building_name:'소호모텔',building_id:4,room_no:'302호',entry_date:'2026-03-02',exit_date:'2026-08-31',unit_price:300000,deposit:300000,penalty_count:0,paid_total:300000},
-];
-const DEMO_PAYMENTS=[
-  {id:'p1',resident_name:'김지수',student_no:'20240101',building_short:'진수',room_no:'301호',resident_type:'regular',period:'2026년 1학기',amount:350000,method:'transfer',paid_at:'2026-03-05',status:'paid',is_installment:false},
-  {id:'p2',resident_name:'김지수',student_no:'20240101',building_short:'진수',room_no:'301호',resident_type:'regular',period:'2026년 2학기 1개월',amount:350000,method:'card',paid_at:'2026-04-05',status:'paid',is_installment:true},
-  {id:'p3',resident_name:'박서연',student_no:'20240202',building_short:'비버',room_no:'205호',resident_type:'regular',period:'2026년 1학기',amount:320000,method:'transfer',paid_at:'2026-03-10',status:'paid',is_installment:false},
-  {id:'p4',resident_name:'박서연',student_no:'20240202',building_short:'비버',room_no:'205호',resident_type:'regular',period:'2026년 1학기 2차',amount:320000,method:'',paid_at:null,status:'pending',is_installment:false},
-  {id:'p5',resident_name:'최예린',student_no:'20230101',building_short:'진수',room_no:'402호',resident_type:'regular',period:'2026년 1학기',amount:350000,method:'transfer',paid_at:'2026-03-03',status:'paid',is_installment:false},
-  {id:'p6',resident_name:'정하늘',student_no:'20240404',building_short:'소호',room_no:'302호',resident_type:'regular',period:'2026년 1학기',amount:300000,method:'',paid_at:null,status:'pending',is_installment:false},
-];
-const DEMO_RE=[
-  {id:'r1',building_name:'부경기숙사',landlord_name:'부경개발(주)',address:'부산 남구 대연동 100',deposit:50000000,monthly_rent:3500000,area_sqm:580,contract_start:'2025-01-01',contract_end:'2026-12-31',special_terms:'층별 안전 점검 연 2회 임대인 부담'},
-  {id:'r2',building_name:'진수빌딩',landlord_name:'진수부동산(주)',address:'부산 남구 용호동 200',deposit:30000000,monthly_rent:2200000,area_sqm:420,contract_start:'2025-03-01',contract_end:'2026-05-31',special_terms:'주차 5대 포함'},
-  {id:'r3',building_name:'비버하우스',landlord_name:'홍길동',address:'부산 남구 문현동 55',deposit:20000000,monthly_rent:1800000,area_sqm:310,contract_start:'2024-09-01',contract_end:'2026-08-31',special_terms:''},
-  {id:'r4',building_name:'소호모텔',landlord_name:'소호개발',address:'부산 남구 대연동 88',deposit:15000000,monthly_rent:1500000,area_sqm:260,contract_start:'2025-06-01',contract_end:'2027-05-31',special_terms:''},
-  {id:'r5',building_name:'한주빌딩',landlord_name:'한주부동산',address:'부산 남구 용당동 12',deposit:10000000,monthly_rent:1200000,area_sqm:180,contract_start:'2026-01-01',contract_end:'2026-06-30',special_terms:''},
-];
+/* ── DEMO MODE (샘플 데이터 · 서버 호출 없음) ── */
+const DEMO_BUILDINGS=[{id:1,name:'부경기숙사',short_name:'부경'},{id:2,name:'진수빌딩',short_name:'진수'},{id:3,name:'비버하우스',short_name:'비버'},{id:4,name:'소호모텔',short_name:'소호'},{id:5,name:'한주빌딩',short_name:'한주'}];
 let IS_DEMO=false;
+let D={res:[],pay:[],re:[],notifs:[],pens:[],util:[],contracts:[],staff:[],tpl:''};
+function demoSeed(){
+  let s=20260301;const rnd=()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296;};
+  const pick=a=>a[Math.floor(rnd()*a.length)];
+  const sur=['김','이','박','최','정','강','조','윤','장','임','한','오','서','신','권','황','안','송','류','홍'];
+  const giv=['지수','서연','민준','예린','하늘','도윤','서윤','지호','수빈','하은','시우','지민','유진','현우','채원','지안','다은','준서','소율','민서','예은','건우','나연','태오','가은','주원','유나','선우','아린','재민'];
+  const cls=['항공서비스과 1반','항공서비스과 2반','항공서비스과 3반','항공정비과 1반','항공정비과 2반','항공운항과','호텔관광과','항공보안과'];
+  const price={1:0,2:350000,3:320000,4:300000,5:280000};
+  const dep={1:0,2:500000,3:400000,4:300000,5:300000};
+  const cnt={1:14,2:18,3:14,4:12,5:10};
+  const used={};let id=0;
+  D.res=[];D.pay=[];D.pens=[];
+  DEMO_BUILDINGS.forEach(b=>{
+    for(let i=0;i<cnt[b.id];i++){
+      id++;let nm;do{nm=pick(sur)+pick(giv);}while(used[nm]);used[nm]=1;
+      const consign=b.id===1&&i%3===0||(b.id!==1&&rnd()<0.06);
+      const senior=rnd()<0.3;
+      const rid='d'+id,floor=2+Math.floor(i/4),room=floor+String(1+(i%4)).padStart(2,'0')+'호';
+      const up=consign?0:price[b.id],dp=consign?0:dep[b.id];
+      const r={id:rid,name:nm,student_no:(senior?'2023':'2024')+String(1000+id*7).slice(-4),class_name:pick(cls),type:consign?'consign':'regular',
+        phone:'010-'+String(1000+Math.floor(rnd()*9000))+'-'+String(1000+Math.floor(rnd()*9000)),building_name:b.name,building_id:b.id,room_no:room,
+        entry_date:senior?'2025-09-01':'2026-03-02',exit_date:'2026-08-31',unit_price:up,deposit:dp,penalty_count:0,paid_total:0};
+      D.res.push(r);
+      if(!consign){
+        const st=rnd();
+        const mk=(period,amt,status,method,at,inst)=>D.pay.push({id:'p'+(D.pay.length+1),resident_id:rid,resident_name:nm,student_no:r.student_no,building_short:b.short_name,room_no:room,resident_type:'regular',period,amount:amt,method:status==='paid'?method:'',paid_at:status==='paid'?at:null,status,is_installment:!!inst});
+        if(st<0.6){mk('2026년 1학기',up*2,'paid',pick(['transfer','card','transfer']),'2026-03-0'+(3+Math.floor(rnd()*6)),false);}
+        else if(st<0.85){mk('2026년 1학기 1차',up,'paid',pick(['transfer','card']),'2026-03-0'+(3+Math.floor(rnd()*6)),true);mk('2026년 1학기 2차',up,'pending','',null,true);}
+        else{mk('2026년 1학기',up*2,'pending','',null,false);}
+        if(senior&&rnd()<0.7)mk('2025년 2학기',up*2,'paid','transfer','2025-09-05',false);
+        if(rnd()<0.2)mk('보증금',dp,'paid','cash','2026-02-25',false);
+      }
+    }
+  });
+  const reasons=['무단 외출','소등 시간 위반','소음 민원','타 호실 무단 출입','흡연','시설물 훼손','음주'];
+  [3,8,12,17,21,24,29,33,38,41,46,52].forEach((ix,k)=>{
+    const r=D.res[ix];if(!r)return;
+    const n=1+(k%3===0?1:0);
+    for(let j=0;j<n;j++){D.pens.push({id:'pn'+D.pens.length,resident_id:r.id,name:r.name,student_no:r.student_no,building_name:r.building_name,score:1+(j&&k%2),reason:reasons[(k+j)%reasons.length],created_at:new Date(Date.now()-(10+k*6+j*9)*864e5).toISOString()});}
+  });
+  D.res.forEach(r=>{r.penalty_count=D.pens.filter(p=>p.resident_id===r.id).reduce((s,p)=>s+p.score,0);r.paid_total=D.pay.filter(p=>p.resident_id===r.id&&p.status==='paid').reduce((s,p)=>s+p.amount,0);});
+  const dayStr=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+  D.re=[
+    {id:'r1',building_name:'부경기숙사',landlord_name:'부경개발(주)',address:'부산 남구 대연동 100',deposit:50000000,monthly_rent:3500000,area_sqm:580,contract_start:dayStr(-500),contract_end:dayStr(420),special_terms:'층별 안전 점검 연 2회 임대인 부담'},
+    {id:'r2',building_name:'진수빌딩',landlord_name:'진수부동산(주)',address:'부산 남구 용호동 200',deposit:30000000,monthly_rent:2200000,area_sqm:420,contract_start:dayStr(-640),contract_end:dayStr(75),special_terms:'주차 5대 포함. 만료 3개월 전 재계약 의사 통보'},
+    {id:'r3',building_name:'비버하우스',landlord_name:'홍○○',address:'부산 남구 문현동 55',deposit:20000000,monthly_rent:1800000,area_sqm:310,contract_start:dayStr(-700),contract_end:dayStr(140),special_terms:'노후 배관 교체는 임대인 부담'},
+    {id:'r4',building_name:'소호모텔',landlord_name:'소호개발',address:'부산 남구 대연동 88',deposit:15000000,monthly_rent:1500000,area_sqm:260,contract_start:dayStr(-200),contract_end:dayStr(530),special_terms:''},
+    {id:'r5',building_name:'한주빌딩',landlord_name:'한주부동산',address:'부산 남구 용당동 12',deposit:10000000,monthly_rent:1200000,area_sqm:180,contract_start:dayStr(-330),contract_end:dayStr(35),special_terms:'만료 임박 — 재계약 협의 필요'}
+  ];
+  D.util=[];
+  const base={1:[900000,420000,300000],2:[650000,300000,220000],3:[520000,240000,180000],4:[460000,210000,150000],5:[330000,160000,110000]};
+  const now=new Date();
+  DEMO_BUILDINGS.forEach(b=>{for(let m=5;m>=0;m--){const d=new Date(now.getFullYear(),now.getMonth()-m,1);const f=0.9+rnd()*0.3;
+    D.util.push({building_id:b.id,building_name:b.name,year:d.getFullYear(),month:d.getMonth()+1,electricity:Math.round(base[b.id][0]*f/1000)*1000,water:Math.round(base[b.id][1]*f/1000)*1000,gas:Math.round(base[b.id][2]*f/1000)*1000,etc:rnd()<0.3?50000:0,notes:rnd()<0.2?'누진 구간 진입':''});}});
+  const ago=h=>new Date(Date.now()-h*36e5).toISOString();
+  D.notifs=[
+    {id:1,title:'부동산 계약 만료 임박',body:'한주빌딩 임대 계약이 35일 후 만료됩니다.',is_read:false,created_at:ago(2)},
+    {id:2,title:'부동산 계약 만료 3개월 전',body:'진수빌딩 임대 계약이 75일 후 만료됩니다.',is_read:false,created_at:ago(5)},
+    {id:3,title:'미납 알림',body:'2026년 1학기 2차 납부 기한이 지난 입소자가 있습니다.',is_read:false,created_at:ago(20)},
+    {id:4,title:'서명 완료',body:'입소 계약서 서명이 새로 완료되었습니다.',is_read:true,created_at:ago(30)},
+    {id:5,title:'벌점 누적 경고',body:'벌점 3점 이상 입소자가 있습니다. OT·벌점 관리에서 확인하세요.',is_read:true,created_at:ago(52)},
+    {id:6,title:'직원 가입 승인 대기',body:'신규 직원 계정 1건이 승인을 기다립니다.',is_read:true,created_at:ago(75)}
+  ];
+  D.contracts=D.res.map((r,i)=>{const k=i%10;const st=k<5?'signed':k<8?'sent':'none';
+    return {id:r.id,resident_id:r.id,name:r.name,student_no:r.student_no,building_name:r.building_name,room_no:r.room_no,sign_status:st,
+      sign_token:st==='none'?null:'demo-'+r.id,signed_at:st==='signed'?new Date(Date.now()-(3+i%25)*864e5).toISOString():null};});
+  D.tpl='[입소 계약서 — 샘플]\n제1조(목적) 이 계약은 생활관 입소와 관련하여 필요한 사항을 정함을 목적으로 한다.\n제2조(입소 기간) 입소 기간은 학기 단위로 하며, 연장은 별도 신청에 따른다.\n제3조(납부) 기숙사비는 지정 기한 내에 납부하며, 분할 납부는 사전 승인을 받아야 한다.\n제4조(준수 사항) 입소자는 생활관 규정을 준수하며, 위반 시 벌점이 부과된다.\n제5조(퇴소) 퇴소 시 시설물 점검 후 보증금을 정산한다.\n※ 본 문구는 데모용 샘플입니다.';
+  D.staff=[
+    {id:'s1',username:'admin_demo',display_name:'데모 관리자',affiliation:'생활관 행정팀',phone:'010-0000-0001',role:'admin',is_approved:true},
+    {id:'s2',username:'staff_a',display_name:'김담당',affiliation:'생활관 행정팀',phone:'010-0000-0002',role:'staff',is_approved:true},
+    {id:'s3',username:'staff_b',display_name:'이사감',affiliation:'진수빌딩',phone:'010-0000-0003',role:'staff',is_approved:true},
+    {id:'s4',username:'staff_c',display_name:'박신규',affiliation:'학생지원팀',phone:'010-0000-0004',role:'staff',is_approved:false}
+  ];
+}
+function demoSync(){
+  C.residents=D.res;C.payments=D.pay;C.re=D.re;C.notifs=D.notifs;C.buildings=DEMO_BUILDINGS;
+  D.res.forEach(r=>{r.penalty_count=D.pens.filter(p=>p.resident_id===r.id).reduce((s,p)=>s+p.score,0);r.paid_total=D.pay.filter(p=>p.resident_id===r.id&&p.status==='paid').reduce((s,p)=>s+p.amount,0);});
+}
+function demoRpc(fn,p){
+  const res=id=>D.res.find(r=>r.id===id);
+  switch(fn){
+    case 'dorm_list_residents':return D.res;
+    case 'dorm_list_payments':return D.pay;
+    case 'dorm_list_real_estate':return D.re;
+    case 'dorm_get_notifications':return D.notifs;
+    case 'dorm_get_resident_penalties':return D.pens.filter(x=>x.resident_id===p.p_resident_id);
+    case 'dorm_admin_contracts_list':return D.contracts;
+    case 'dorm_admin_template_get':return {template:D.tpl};
+    case 'dorm_admin_template_save':D.tpl=p.p_template||'';return {ok:true};
+    case 'dorm_admin_contract_create_link':{const c=D.contracts.find(x=>x.resident_id===p.p_resident_id);if(c){c.sign_token='demo-'+c.resident_id;if(c.sign_status==='none')c.sign_status='sent';}return {ok:true,token:'demo-'+p.p_resident_id};}
+    case 'dorm_admin_contract_bulk_create':{let n=0;D.contracts.forEach(c=>{if(c.sign_status!=='signed'&&!c.sign_token){c.sign_token='demo-'+c.resident_id;c.sign_status='sent';n++;}});return {ok:true,count:n};}
+    case 'dorm_add_payment':{const r=res(p.p_resident_id);if(!r)return {ok:false,msg:'입소자를 찾을 수 없습니다.'};
+      D.pay.unshift({id:'p'+Date.now(),resident_id:r.id,resident_name:r.name,student_no:r.student_no,building_short:(DEMO_BUILDINGS.find(b=>b.id===r.building_id)||{}).short_name||'',room_no:r.room_no,resident_type:r.type,period:p.p_period,amount:p.p_amount,method:p.p_method,paid_at:p.p_paid_at,status:p.p_paid_at?'paid':'pending',is_installment:!!p.p_installment});demoSync();return {ok:true};}
+    case 'dorm_add_penalty':{const r=res(p.p_resident_id);if(!r)return {ok:false,msg:'입소자를 찾을 수 없습니다.'};
+      D.pens.unshift({id:'pn'+Date.now(),resident_id:r.id,name:r.name,student_no:r.student_no,building_name:r.building_name,score:p.p_score||1,reason:p.p_reason,created_at:new Date().toISOString()});demoSync();return {ok:true};}
+    case 'dorm_upsert_real_estate':{const o={building_name:p.p_building_name,landlord_name:p.p_landlord_name,address:p.p_address,deposit:p.p_deposit,monthly_rent:p.p_monthly_rent,area_sqm:p.p_area_sqm,contract_start:p.p_contract_start,contract_end:p.p_contract_end,special_terms:p.p_special_terms};
+      const e=p.p_id&&D.re.find(x=>x.id===p.p_id);if(e)Object.assign(e,o);else D.re.push(Object.assign({id:'r'+Date.now()},o));return {ok:true};}
+    case 'dorm_upsert_utility':{const b=DEMO_BUILDINGS.find(x=>x.id===p.p_building_id)||{};
+      const o={building_id:p.p_building_id,building_name:b.name||'—',year:p.p_year,month:p.p_month,electricity:p.p_electricity,water:p.p_water,gas:p.p_gas,etc:p.p_etc,notes:p.p_notes};
+      const e=D.util.find(x=>x.building_id===o.building_id&&x.year===o.year&&x.month===o.month);if(e)Object.assign(e,o);else D.util.push(o);return {ok:true};}
+    case 'dorm_approve_staff':{const s=D.staff.find(x=>x.id===p.p_staff_id);if(s)s.is_approved=!!p.p_approve;return {ok:true};}
+    case 'dorm_save_design':return {ok:true};
+    default:return {ok:true};
+  }
+}
+function utilHistHtml(){
+  if(!IS_DEMO)return '<div class="empty">데이터를 불러오는 중…</div>';
+  const rows=D.util.slice().sort((a,b)=>(b.year*100+b.month)-(a.year*100+a.month)||a.building_id-b.building_id);
+  const tot=x=>(x.electricity||0)+(x.water||0)+(x.gas||0)+(x.etc||0);
+  return '<div class="tbl-outer"><table><thead><tr><th>연월</th><th>건물</th><th class="text-right">전기</th><th class="text-right">수도</th><th class="text-right">가스</th><th class="text-right">기타</th><th class="text-right">합계</th><th>비고</th></tr></thead><tbody>'+
+    rows.map(x=>`<tr><td>${x.year}.${String(x.month).padStart(2,'0')}</td><td>${x.building_name}</td><td class="text-right">${won(x.electricity)}</td><td class="text-right">${won(x.water)}</td><td class="text-right">${won(x.gas)}</td><td class="text-right">${won(x.etc)}</td><td class="text-right"><b>${won(tot(x))}</b></td><td>${esc(x.notes||'')}</td></tr>`).join('')+'</tbody></table></div>';
+}
+function otSessionsHtml(){
+  if(!IS_DEMO)return '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">등록된 OT 세션이 없습니다.</div>';
+  const n=D.res.length;
+  return `<table><thead><tr><th>세션</th><th>일시</th><th class="text-right">확인 현황</th></tr></thead><tbody>
+    <tr><td><b>2026-1학기 입소 OT</b></td><td>2026-03-02</td><td class="text-right"><span class="badge badge-ok">${n}/${n}명</span></td></tr>
+    <tr><td><b>화재·안전 교육</b></td><td>2026-03-09</td><td class="text-right"><span class="badge badge-ok">${Math.round(n*0.92)}/${n}명</span></td></tr>
+    <tr><td><b>생활규정·벌점 안내</b></td><td>2026-03-16</td><td class="text-right"><span class="badge badge-warn">${Math.round(n*0.81)}/${n}명</span></td></tr>
+  </tbody></table><div style="margin-bottom:12px"></div>`;
+}
+function penRowsHtml(){
+  if(!IS_DEMO||!D.pens.length)return '<tr><td colspan="6" class="empty">벌점 기록 없음</td></tr>';
+  return D.pens.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(p=>`<tr><td><b>${p.name}</b></td><td>${p.student_no||'—'}</td><td>${p.building_name||'—'}</td><td class="text-right"><span class="badge badge-danger">${p.score}점</span></td><td>${esc(p.reason||'—')}</td><td>${fdt(p.created_at)}</td></tr>`).join('');
+}
 function startDemo(){
   IS_DEMO=true;
+  demoSeed();
   S={token:'demo',staff:{username:'demo',display_name:'데모 관리자',role:'admin'}};
-  C.residents=DEMO_RESIDENTS;C.payments=DEMO_PAYMENTS;C.re=DEMO_RE;
-  C.buildings=[{id:1,name:'부경기숙사'},{id:2,name:'진수빌딩'},{id:3,name:'비버하우스'},{id:4,name:'소호모텔'},{id:5,name:'한주빌딩'}];
-  C.notifs=[];
+  demoSync();
   document.getElementById('login-wrap').style.display='none';
   document.getElementById('app').style.display='flex';
   document.getElementById('demo-banner').style.display='flex';
   document.getElementById('sb-name').textContent='데모 관리자';
   document.getElementById('sb-role').textContent='관리자 (데모)';
   document.getElementById('settings-nav').style.display='flex';
+  loadNotifs();
   nav('dashboard');
 }
 
@@ -1690,12 +1796,7 @@ async function dpLoadPenalties(r){
   var body=document.getElementById('dp-body');
   if(DP_RID!==r.id)return;
   var d=null;
-  if(IS_DEMO){
-    d=r.id==='d2'?[{score:1,reason:'무단 외출',created_at:'2026-04-10T09:00:00Z'},{score:1,reason:'소등 위반',created_at:'2026-05-01T22:30:00Z'}]:
-      r.id==='d4'?[{score:1,reason:'규칙 위반',created_at:'2026-03-20T10:00:00Z'}]:[];
-  } else {
-    d=await rpc('dorm_get_resident_penalties',{p_token:S.token,p_resident_id:r.id});
-  }
+  d=await rpc('dorm_get_resident_penalties',{p_token:S.token,p_resident_id:r.id});
   if(DP_RID!==r.id)return;
   DP_PENALTIES=Array.isArray(d)?d:[];
   renderDpPenalties(DP_PENALTIES,r);
