@@ -367,7 +367,7 @@ tr.cr:hover td{background:var(--accent-lt)!important}
 <div id="main">
   <div id="demo-banner" class="demo-banner" style="display:none">
     <svg viewBox="0 0 14 14" fill="currentColor"><path d="M7 1a6 6 0 100 12A6 6 0 007 1zm0 9.5a.75.75 0 110-1.5.75.75 0 010 1.5zm.75-3.25a.75.75 0 01-1.5 0V4.5a.75.75 0 011.5 0v2.75z"/></svg>
-    데모 모드 — 실제 DB와 연결되지 않은 가상 샘플 데이터(입소자 약 70명)로 모든 메뉴를 관리자 권한으로 체험 중입니다. 입력·수정 내용은 저장되지 않습니다. 메뉴·버튼 우클릭으로 개발 피드백을 등록할 수 있습니다.
+    <span id="demo-msg">데모 모드 — 실제 DB와 연결되지 않은 가상 샘플 데이터(입소자 약 70명)로 모든 메뉴를 관리자 권한으로 체험 중입니다. 입력·수정 내용은 저장되지 않습니다. 메뉴·버튼 우클릭으로 개발 피드백을 등록할 수 있습니다.</span>
     <span style="margin-left:auto;cursor:pointer;text-decoration:underline" onclick="doLogout()">로그인으로 돌아가기</span>
   </div>
   <div id="topbar">
@@ -1450,6 +1450,18 @@ function demoSeed(){
     {id:'s4',username:'staff_c',display_name:'박신규',affiliation:'학생지원팀',phone:'010-0000-0004',role:'staff',is_approved:false}
   ];
 }
+let DEMO_LIVE=false;
+async function demoLoadReal(){
+  const r=await fetch(`${SB}/rest/v1/rpc/dorm_beta_snapshot`,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},body:'{}'});
+  if(!r.ok)throw new Error('snapshot '+r.status);
+  const d=await r.json();
+  if(!d||!Array.isArray(d.residents))throw new Error('bad snapshot');
+  D.res=d.residents;D.pay=d.payments||[];D.re=d.real_estate||[];D.notifs=d.notifications||[];D.pens=d.penalties||[];
+  D.contracts=d.contracts||[];D.tpl=d.template||'';D.staff=d.staff||[];
+  D.util=(d.utility||[]).map(u=>{const m=String(u.year_month||'').match(/(\d{4})-(\d{1,2})/);return Object.assign({},u,{year:m?+m[1]:0,month:m?+m[2]:0});});
+  DEMO_BUILDINGS.length=0;(d.buildings||[]).forEach(b=>DEMO_BUILDINGS.push(b));
+  D.res.forEach(x=>{x.penalty_count=Number(x.penalty_count)||0;x.paid_total=Number(x.paid_total)||0;});
+}
 function demoSync(){
   C.residents=D.res;C.payments=D.pay;C.re=D.re;C.notifs=D.notifs;C.buildings=DEMO_BUILDINGS;
   D.res.forEach(r=>{r.penalty_count=D.pens.filter(p=>p.resident_id===r.id).reduce((s,p)=>s+p.score,0);r.paid_total=D.pay.filter(p=>p.resident_id===r.id&&p.status==='paid').reduce((s,p)=>s+p.amount,0);});
@@ -1501,16 +1513,18 @@ function penRowsHtml(){
   if(!IS_DEMO||!D.pens.length)return '<tr><td colspan="6" class="empty">벌점 기록 없음</td></tr>';
   return D.pens.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(p=>`<tr><td><b>${p.name}</b></td><td>${p.student_no||'—'}</td><td>${p.building_name||'—'}</td><td class="text-right"><span class="badge badge-danger">${p.score}점</span></td><td>${esc(p.reason||'—')}</td><td>${fdt(p.created_at)}</td></tr>`).join('');
 }
-function startDemo(){
+async function startDemo(){
   IS_DEMO=true;
-  demoSeed();
+  try{await demoLoadReal();DEMO_LIVE=true;}
+  catch(e){console.warn('베타 실데이터 로드 실패 → 샘플로 대체',e);DEMO_LIVE=false;demoSeed();}
   S={token:'demo',staff:{username:'demo',display_name:'데모 관리자',role:'admin'}};
   demoSync();
   document.getElementById('login-wrap').style.display='none';
   document.getElementById('app').style.display='flex';
   document.getElementById('demo-banner').style.display='flex';
-  document.getElementById('sb-name').textContent='데모 관리자';
-  document.getElementById('sb-role').textContent='관리자 (데모)';
+  if(DEMO_LIVE)document.getElementById('demo-msg').textContent='베타 모드 — 실제 DB의 전체 데이터를 읽기 전용으로 관리자처럼 보고 있습니다. 입력·수정은 이 화면 안에서만 반영되며 DB에는 저장되지 않습니다.';
+  document.getElementById('sb-name').textContent=DEMO_LIVE?'베타 열람':'데모 관리자';
+  document.getElementById('sb-role').textContent=DEMO_LIVE?'관리자 (읽기 전용)':'관리자 (데모)';
   document.getElementById('settings-nav').style.display='flex';
   loadNotifs();
   nav('dashboard');
