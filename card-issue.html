@@ -49,6 +49,7 @@ dialog:not([open]){display:none}
     <label>부서·직함 <input name="title" maxlength="80" required></label>
     <label>전화번호 <input name="phone" type="tel" maxlength="24" pattern="[+0-9\x20\x2D]{7,24}" required></label>
     <label>이메일 <input name="email" type="email" maxlength="120" required></label>
+    <label>홈페이지 주소 (선택) <input name="website" type="url" maxlength="512" placeholder="https://www.asea.or.kr/intro"></label>
     <p>입력한 정보는 공유 링크에 포함됩니다. 링크를 받은 사람은 명함 정보를 볼 수 있습니다.</p>
     <button class="btn">발급</button>
   </form>
@@ -93,11 +94,20 @@ const getContact = (params) => {
   const title = (params.get('title') || '').trim();
   const phone = (params.get('phone') || '').trim();
   const email = (params.get('email') || '').trim();
+  const website = (params.get('website') || '').trim();
+  if (website) {
+    try {
+      const url = new URL(website);
+      if (!['https:', 'http:'].includes(url.protocol) || website.length > 512 || url.username || url.password) return null;
+    } catch {
+      return null;
+    }
+  }
   const dial = phone.replace(/[ -]/g, '');
   if (!name || name.length > 40 || !title || title.length > 80 ||
       phone.length > 24 || !/^\+?\d{7,15}$/.test(dial) ||
       email.length > 120 || !/^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) return null;
-  return { name, title, phone, email };
+  return { name, title, phone, email, website };
 };
 
 form.addEventListener('submit', (event) => {
@@ -105,7 +115,7 @@ form.addEventListener('submit', (event) => {
   const contact = getContact(new URLSearchParams(new FormData(form)));
   status.textContent = '';
   if (!contact) {
-    status.textContent = '입력한 이름, 직함, 전화번호, 이메일을 확인해 주세요.';
+    status.textContent = '입력한 이름, 직함, 전화번호, 이메일, 홈페이지 주소를 확인해 주세요.';
     return;
   }
   const url = new URL(location.href);
@@ -133,12 +143,16 @@ function showCard(contact) {
   card.querySelector('.name').textContent = contact.name;
   card.querySelector('.title').textContent = contact.title;
   document.title = contact.name + ' · 아세아 전자명함';
-  const [phoneRow, emailRow] = card.querySelectorAll('.list a');
+  const [phoneRow, emailRow, websiteRow] = card.querySelectorAll('.list a');
   const telephone = 'tel:' + contact.phone.replace(/[ -]/g, '');
   phoneRow.href = telephone;
   phoneRow.querySelector('.vl').textContent = contact.phone;
   emailRow.href = 'mailto:' + encodeURIComponent(contact.email).replace('%40', '@');
   emailRow.querySelector('.vl').textContent = contact.email;
+  const website = contact.website ? new URL(contact.website).href : 'https://www.asea.or.kr/intro';
+  websiteRow.href = website;
+  websiteRow.querySelector('.vl').textContent = website;
+  websiteRow.querySelector('.vl').style.overflowWrap = 'anywhere';
   document.getElementById('open-contact').href = telephone;
 
   const escapeVcard = (value) => value.replace(/\\/g, '\\\\')
@@ -152,7 +166,7 @@ function showCard(contact) {
     'TEL;TYPE=CELL,VOICE:' + escapeVcard(contact.phone),
     'EMAIL;TYPE=INTERNET,WORK:' + escapeVcard(contact.email),
     'ADR;TYPE=WORK;CHARSET=UTF-8:;;서울특별시 영등포구 당산로32길 16;;;;대한민국',
-    'URL:https://www.asea.or.kr/intro', 'END:VCARD', ''
+    'URL:' + website, 'END:VCARD', ''
   ];
   const file = new File([lines.join('\r\n')], 'contact.vcf', { type: 'text/vcard' });
   const fileUrl = URL.createObjectURL(file);
