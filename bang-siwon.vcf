@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:3.0
+N;CHARSET=UTF-8:방;시원;;;
+FN;CHARSET=UTF-8:방시원
+ORG;CHARSET=UTF-8:아세아항공직업전문학교
+TITLE;CHARSET=UTF-8:기획차장
+TEL;TYPE=CELL,VOICE:010-2055-5883
+EMAIL;TYPE=INTERNET,WORK:bangsw@asea.or.kr
+ADR;TYPE=WORK;CHARSET=UTF-8:;;서울특별시 영등포구 당산로32길 16;;;;대한민국
+ADR;TYPE=WORK;CHARSET=UTF-8:;;서울특별시 용산구 청파로43다길 30;;;;대한민국
+URL:https://www.asea.or.kr/intro
+NOTE;CHARSET=UTF-8:영등포캠퍼스: 서울특별시 영등포구 당산로32길 16\n용산캠퍼스: 서울특별시 용산구 청파로43다길 30
+END:VCARD
