@@ -50,15 +50,26 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#f4f
 </div>
 <script>
 (function () {
-  var ua = navigator.userAgent, vcf = new URL('bang-siwon.vcf', location.href).href;
-  // 카카오톡 인앱 브라우저는 파일 내려받기가 막히므로 기본 브라우저로 열어 줌
-  if (/KAKAOTALK/i.test(ua)) {
-    document.getElementById('save').addEventListener('click', function (e) {
+  var ua = navigator.userAgent, btn = document.getElementById('save'), tip = document.getElementById('tip');
+  var page = location.href.split('#')[0].split('?')[0];
+  var vcf = new URL('bang-siwon.vcf', location.href).href;
+  var isKakao = /KAKAOTALK/i.test(ua), isAndroid = /Android/i.test(ua);
+  // 안드로이드: 파일 내려받기 없이 연락처 앱의 '새 연락처' 저장 화면을 바로 호출
+  var intent = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;' +
+    'S.name=' + encodeURIComponent('방시원') + ';S.company=' + encodeURIComponent('아세아항공직업전문학교') + ';' +
+    'S.job_title=' + encodeURIComponent('기획차장') + ';S.phone=01020555883;S.email=bangsw%40asea.or.kr;' +
+    'S.postal=' + encodeURIComponent('서울특별시 영등포구 당산로32길 16') + ';end';
+  if (isKakao) {
+    // 카카오톡 인앱 브라우저에서는 연락처 앱 호출이 막히므로 기본 브라우저로 넘김
+    btn.addEventListener('click', function (e) {
       e.preventDefault();
-      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(vcf);
+      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(isAndroid ? page : vcf);
     });
-    document.getElementById('tip').textContent = '버튼을 누르면 기본 브라우저(사파리·크롬)로 열려 저장 화면이 나타납니다.';
+    tip.textContent = '버튼을 누르면 기본 브라우저로 열립니다.' + (isAndroid ? ' 열린 화면에서 한 번 더 눌러 주세요.' : '');
+  } else if (isAndroid) {
+    btn.setAttribute('href', intent);
   }
+  // iOS: .vcf 로 바로 이동 → 사파리가 '새로운 연락처' 화면을 띄움 (download 속성 사용 안 함)
 })();
 </script>
 </body>
