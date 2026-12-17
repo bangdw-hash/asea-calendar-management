@@ -29,9 +29,10 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#f4f
 .tip{margin-top:10px;font-size:12px;color:#6b7280;text-align:center;line-height:1.5}
 #contact{margin:auto;width:min(340px,90vw);padding:24px;border:0;border-radius:18px;color:#172b45;text-align:center}
 #contact::backdrop{background:rgba(10,25,45,.5)}
-#contact p{font-size:14px;line-height:1.6;margin:12px 0 18px}
+#contact h2{margin-bottom:16px}
 #contact .tip{font-size:13px}
-#contact a:not(.btn),#contact button{display:inline-block;background:none;border:0;font:inherit;font-size:14px;padding:12px 8px;color:var(--primary);cursor:pointer}
+#download-contact{margin-top:16px;background:#fff;color:var(--primary);border:1px solid var(--primary)}
+#contact button{display:inline-block;background:none;border:0;font:inherit;font-size:14px;padding:12px 8px;color:var(--primary);cursor:pointer}
 dialog:not([open]){display:none}
 </style>
 </head>
@@ -56,11 +57,9 @@ dialog:not([open]){display:none}
 </div>
 <dialog id="contact" aria-labelledby="contact-title">
   <h2 id="contact-title">연락처 저장</h2>
-  <p>방시원 · 기획차장<br>아세아항공직업전문학교<br>010-2055-5883<br>bangsw@asea.or.kr</p>
-  <a class="btn" id="open-contact" href="tel:01020555883">전화 앱에서 번호 열기</a>
-  <div class="tip" id="contact-help" role="status">전화 앱에서 ‘연락처에 추가’ 또는 ‘+’를 누르고 이름을 방시원으로 저장하세요.</div>
-  <div class="tip">이메일과 회사 정보까지 저장하려면 아래 VCF 파일을 받아 열어 주세요.</div>
-  <a href="bang-siwon.vcf" download>VCF 파일 받기</a>
+  <a class="btn" id="open-contact" href="tel:01020555883">전화 앱에서 연락처 열기</a>
+  <div class="tip">전화 앱에서 ‘연락처에 추가’를 선택하세요.</div>
+  <a class="btn" id="download-contact" href="bang-siwon.vcf" download>VCF 파일 받기</a>
   <button type="button" id="dismiss">닫기</button>
 </dialog>
 <script>
@@ -78,10 +77,6 @@ dialog:not([open]){display:none}
   } else if (isAndroid) {
     var dialog = document.getElementById('contact');
     var open = document.getElementById('open-contact');
-    var help = document.getElementById('contact-help');
-    open.addEventListener('click', function () {
-      help.textContent = '전화 앱에서 ‘연락처에 추가’를 선택하세요. 앱이 열리지 않으면 위 번호를 길게 눌러 복사하거나 아래 VCF 파일을 이용하세요.';
-    });
     if (typeof dialog.showModal === 'function') {
       btn.href = '#contact';
       btn.addEventListener('click', function (event) {
@@ -89,8 +84,7 @@ dialog:not([open]){display:none}
         dialog.showModal();
       });
       document.getElementById('dismiss').addEventListener('click', function () { dialog.close(); });
-      tip.textContent = '버튼을 누르면 연락처 저장 옵션이 표시됩니다.';
-      dialog.showModal();
+      tip.textContent = '버튼을 누르면 저장 방법을 선택할 수 있습니다.';
     } else {
       btn.href = open.href;
       btn.textContent = open.textContent;
