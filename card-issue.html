@@ -39,6 +39,9 @@ dialog:not([open]){display:none}
 #issue input{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #9ca3af;border-radius:6px;font:inherit}
 #issue p{margin:12px 0;font-size:14px;line-height:1.5}
 #result .btn{margin-top:10px}
+#postcode-search{margin-top:8px}
+#postcode-results{height:380px;margin:8px 0}
+#issued-card .vl{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -50,6 +53,13 @@ dialog:not([open]){display:none}
     <label>전화번호 <input name="phone" type="tel" maxlength="24" pattern="[+0-9\x20\x2D]{7,24}" required></label>
     <label>이메일 <input name="email" type="email" maxlength="120" required></label>
     <label>홈페이지 주소 (선택) <input name="website" type="url" maxlength="512" placeholder="https://www.asea.or.kr/intro"></label>
+    <label>도로명주소 <input name="address" readonly placeholder="주소 검색으로 선택"></label>
+    <label>우편번호 <input name="postcode" readonly></label>
+    <button class="btn" id="postcode-search" type="button">주소·우편번호 검색</button>
+    <div id="postcode-results" hidden></div>
+    <p id="postcode-status" role="status"></p>
+    <label>상세주소 (선택) <input name="detail" maxlength="100" placeholder="층, 호 등"></label>
+    <p>주소를 선택하지 않으면 영등포캠퍼스 주소가 표시됩니다.</p>
     <p>입력한 정보는 공유 링크에 포함됩니다. 링크를 받은 사람은 명함 정보를 볼 수 있습니다.</p>
     <button class="btn">발급</button>
   </form>
@@ -70,7 +80,7 @@ dialog:not([open]){display:none}
   <div class="list">
     <a class="row" ><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="lb">핸드폰</div><div class="vl"></div></div></a>
     <a class="row" ><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><div><div class="lb">이메일</div><div class="vl"></div></div></a>
-    <div class="row"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><div class="lb">영등포캠퍼스</div><div class="vl">서울특별시 영등포구 당산로32길 16</div></div></div>
+    <div class="row" id="address-row"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><div class="lb">영등포캠퍼스</div><a class="vl" id="map-link" target="_blank" rel="noopener">서울특별시 영등포구 당산로32길 16</a></div></div>
     <a class="row" href="https://www.asea.or.kr/intro" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><div><div class="lb">홈페이지</div><div class="vl">https://www.asea.or.kr/intro</div></div></a>
   </div>
   <div class="act">
@@ -89,6 +99,62 @@ dialog:not([open]){display:none}
 const form = document.getElementById('issue-form');
 const shareUrl = document.getElementById('share-url');
 const status = document.getElementById('issue-status');
+const postcodeButton = document.getElementById('postcode-search');
+const postcodeResults = document.getElementById('postcode-results');
+const postcodeStatus = document.getElementById('postcode-status');
+let postcodeScript;
+
+postcodeButton.addEventListener('click', async () => {
+  if (!postcodeResults.hidden) {
+    postcodeResults.hidden = true;
+    postcodeButton.textContent = '주소·우편번호 검색';
+    return;
+  }
+  postcodeButton.disabled = true;
+  postcodeStatus.textContent = '';
+  try {
+    if (!postcodeScript) {
+      postcodeScript = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+        script.onload = resolve;
+        script.onerror = () => {
+          script.remove();
+          reject(new Error('주소 검색 스크립트 로드 실패'));
+        };
+        document.head.append(script);
+      });
+    }
+    await postcodeScript;
+    postcodeResults.hidden = false;
+    postcodeButton.textContent = '주소 검색 닫기';
+    new daum.Postcode({
+      width: '100%',
+      height: '100%',
+      focusInput: true,
+      oncomplete(result) {
+        const road = result.roadAddress || result.autoRoadAddress;
+        if (!road) {
+          postcodeStatus.textContent = '도로명주소가 있는 검색 결과를 선택해 주세요.';
+          return;
+        }
+        form.elements.address.value = road;
+        form.elements.postcode.value = result.zonecode;
+        postcodeStatus.textContent = '';
+        postcodeResults.hidden = true;
+        postcodeButton.textContent = '주소·우편번호 검색';
+        form.elements.detail.focus();
+      }
+    }).embed(postcodeResults, { autoClose: false });
+  } catch {
+    postcodeScript = null;
+    postcodeResults.hidden = true;
+    postcodeButton.textContent = '주소·우편번호 검색';
+    postcodeStatus.textContent = '주소 검색을 불러오지 못했습니다. 다시 시도해 주세요.';
+  } finally {
+    postcodeButton.disabled = false;
+  }
+});
 const getContact = (params) => {
   const name = (params.get('name') || '').trim();
   const title = (params.get('title') || '').trim();
@@ -107,7 +173,12 @@ const getContact = (params) => {
   if (!name || name.length > 40 || !title || title.length > 80 ||
       phone.length > 24 || !/^\+?\d{7,15}$/.test(dial) ||
       email.length > 120 || !/^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) return null;
-  return { name, title, phone, email, website };
+  const address = (params.get('address') || '').trim();
+  const postcode = (params.get('postcode') || '').trim();
+  const detail = (params.get('detail') || '').trim();
+  if (address.length > 200 || detail.length > 100 ||
+      (address ? !/^\d{5}$/.test(postcode) : postcode || detail)) return null;
+  return { name, title, phone, email, website, address, postcode, detail };
 };
 
 form.addEventListener('submit', (event) => {
@@ -115,7 +186,7 @@ form.addEventListener('submit', (event) => {
   const contact = getContact(new URLSearchParams(new FormData(form)));
   status.textContent = '';
   if (!contact) {
-    status.textContent = '입력한 이름, 직함, 전화번호, 이메일, 홈페이지 주소를 확인해 주세요.';
+    status.textContent = '입력한 이름, 직함, 전화번호, 이메일, 홈페이지 주소와 상세주소를 확인해 주세요.';
     return;
   }
   const url = new URL(location.href);
@@ -143,12 +214,18 @@ function showCard(contact) {
   card.querySelector('.name').textContent = contact.name;
   card.querySelector('.title').textContent = contact.title;
   document.title = contact.name + ' · 아세아 전자명함';
-  const [phoneRow, emailRow, websiteRow] = card.querySelectorAll('.list a');
+  const [phoneRow, emailRow, websiteRow] = card.querySelectorAll('.list > a');
   const telephone = 'tel:' + contact.phone.replace(/[ -]/g, '');
   phoneRow.href = telephone;
   phoneRow.querySelector('.vl').textContent = contact.phone;
   emailRow.href = 'mailto:' + encodeURIComponent(contact.email).replace('%40', '@');
   emailRow.querySelector('.vl').textContent = contact.email;
+  const roadAddress = contact.address || '서울특별시 영등포구 당산로32길 16';
+  const fullAddress = [roadAddress, contact.detail].filter(Boolean).join(' ');
+  const map = document.getElementById('map-link');
+  map.href = 'https://map.naver.com/p/search/' + encodeURIComponent(roadAddress);
+  map.textContent = [contact.postcode && '(' + contact.postcode + ')', fullAddress].filter(Boolean).join(' ');
+  if (contact.address) document.querySelector('#address-row .lb').textContent = '주소';
   const website = contact.website ? new URL(contact.website).href : 'https://www.asea.or.kr/intro';
   websiteRow.href = website;
   websiteRow.querySelector('.vl').textContent = website;
@@ -165,7 +242,7 @@ function showCard(contact) {
     'TITLE;CHARSET=UTF-8:' + escapeVcard(contact.title),
     'TEL;TYPE=CELL,VOICE:' + escapeVcard(contact.phone),
     'EMAIL;TYPE=INTERNET,WORK:' + escapeVcard(contact.email),
-    'ADR;TYPE=WORK;CHARSET=UTF-8:;;서울특별시 영등포구 당산로32길 16;;;;대한민국',
+    'ADR;TYPE=WORK;CHARSET=UTF-8:;;' + escapeVcard(fullAddress) + ';;;' + contact.postcode + ';대한민국',
     'URL:' + website, 'END:VCARD', ''
   ];
   const file = new File([lines.join('\r\n')], 'contact.vcf', { type: 'text/vcard' });
