@@ -46,13 +46,13 @@ dialog:not([open]){display:none}
 </head>
 <body>
 <main class="card" id="issue">
-  <h1>직원 전자명함 발급</h1>
+  <h1>전자명함 발급</h1>
   <form id="issue-form">
     <label>이름 <input name="name" maxlength="40" required></label>
     <label>부서·직함 <input name="title" maxlength="80" required></label>
     <label>전화번호 <input name="phone" type="tel" maxlength="24" pattern="[+0-9\x20\x2D]{7,24}" required></label>
     <label>이메일 <input name="email" type="email" maxlength="120" required></label>
-    <label>홈페이지 주소 (선택) <input name="website" type="url" maxlength="512" placeholder="https://www.asea.or.kr/intro"></label>
+    <label>홈페이지 주소 (선택) <input name="website" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="512" placeholder="www.asea.or.kr"></label>
     <label>도로명주소 (선택) <input name="address" readonly placeholder="주소 검색으로 선택"></label>
     <label>우편번호 <input name="postcode" readonly></label>
     <button class="btn" id="postcode-search" type="button">주소·우편번호 검색</button>
@@ -160,11 +160,12 @@ const getContact = (params) => {
   const title = (params.get('title') || '').trim();
   const phone = (params.get('phone') || '').trim();
   const email = (params.get('email') || '').trim();
-  const website = (params.get('website') || '').trim();
+  let website = (params.get('website') || '').trim();
   if (website) {
     try {
-      const url = new URL(website);
-      if (!['https:', 'http:'].includes(url.protocol) || website.length > 512 || url.username || url.password) return null;
+      const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(website) ? website : 'https://' + website);
+      if (!['https:', 'http:'].includes(url.protocol) || website.length > 512 || !url.hostname.includes('.') || url.username || url.password) return null;
+      website = url.href;
     } catch {
       return null;
     }
