@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1A73E8">
+<title>아세아 전자명함 발급</title>
+<style>
+:root{--primary:#1A73E8;--primary-dk:#1557B0;--primary-lt:#E8F0FE;--r:6px;--sh-md:0 4px 16px rgba(0,0,0,.10)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#f4f6fa;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;color:#1f2937}
+.card{background:#fff;border-radius:var(--r);box-shadow:var(--sh-md);max-width:400px;width:100%;overflow:hidden}
+.head{background:var(--primary);color:#fff;padding:28px 24px}
+.org{font-size:13px;opacity:.9;margin-bottom:10px}
+.name{font-size:26px;font-weight:800}
+.title{font-size:15px;margin-top:4px;opacity:.95}
+.list{padding:8px 24px 4px}
+.row{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #eef0f4;text-decoration:none;color:inherit}
+.row:last-child{border-bottom:0}
+.row svg{flex:none;width:20px;height:20px;margin-top:1px;stroke:var(--primary);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lb{font-size:11px;color:#6b7280}
+.vl{font-size:14px;line-height:1.45;word-break:break-all}
+.act{padding:16px 24px 24px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border:0;border-radius:var(--r);background:var(--primary);color:#fff;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer}
+.btn:active{background:var(--primary-dk)}
+.btn svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tip{margin-top:10px;font-size:12px;color:#6b7280;text-align:center;line-height:1.5}
+#contact{margin:auto;width:min(340px,90vw);padding:24px;border:0;border-radius:18px;color:#172b45;text-align:center}
+#contact::backdrop{background:rgba(10,25,45,.5)}
+#contact h2{margin-bottom:16px}
+#contact .tip{font-size:13px}
+#download-contact{margin-top:16px;background:#fff;color:var(--primary);border:1px solid var(--primary)}
+#contact button{display:inline-block;background:none;border:0;font:inherit;font-size:14px;padding:12px 8px;color:var(--primary);cursor:pointer}
+dialog:not([open]){display:none}
+[hidden]{display:none!important}
+#issue{padding:24px}
+#issue h1{font-size:22px;margin-bottom:16px}
+#issue label{display:block;margin:12px 0;font-size:14px}
+#issue input{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #9ca3af;border-radius:6px;font:inherit}
+#issue p{margin:12px 0;font-size:14px;line-height:1.5}
+#result .btn{margin-top:10px}
+</style>
+</head>
+<body>
+<main class="card" id="issue">
+  <h1>직원 전자명함 발급</h1>
+  <form id="issue-form">
+    <label>이름 <input name="name" maxlength="40" required></label>
+    <label>부서·직함 <input name="title" maxlength="80" required></label>
+    <label>전화번호 <input name="phone" type="tel" maxlength="24" pattern="[+0-9\x20\x2D]{7,24}" required></label>
+    <label>이메일 <input name="email" type="email" maxlength="120" required></label>
+    <p>입력한 정보는 공유 링크에 포함됩니다. 링크를 받은 사람은 명함 정보를 볼 수 있습니다.</p>
+    <button class="btn">발급</button>
+  </form>
+  <div id="result" hidden>
+    <label>발급 링크 <input id="share-url" readonly></label>
+    <button class="btn" id="copy-link" type="button">링크 복사</button>
+    <a class="btn" id="view-card" target="_blank" rel="noopener">명함 보기</a>
+    <p id="copy-status" role="status"></p>
+  </div>
+  <p id="issue-status" role="status"></p>
+</main>
+<div class="card" id="issued-card" hidden>
+  <div class="head">
+    <div class="org">아세아항공직업전문학교</div>
+    <div class="name"></div>
+    <div class="title"></div>
+  </div>
+  <div class="list">
+    <a class="row" ><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="lb">핸드폰</div><div class="vl"></div></div></a>
+    <a class="row" ><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><div><div class="lb">이메일</div><div class="vl"></div></div></a>
+    <div class="row"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><div class="lb">영등포캠퍼스</div><div class="vl">서울특별시 영등포구 당산로32길 16</div></div></div>
+    <a class="row" href="https://www.asea.or.kr/intro" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><div><div class="lb">홈페이지</div><div class="vl">https://www.asea.or.kr/intro</div></div></a>
+  </div>
+  <div class="act">
+    <a class="btn" id="save" ><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>연락처에 저장</a>
+    <div class="tip" id="tip"></div>
+  </div>
+</div>
+<dialog id="contact" aria-labelledby="contact-title">
+  <h2 id="contact-title">연락처 저장</h2>
+  <a class="btn" id="open-contact" >전화 앱에서 연락처 열기</a>
+  <div class="tip">전화 앱에서 ‘연락처에 추가’를 선택하세요.</div>
+  <a class="btn" id="download-contact"  download>VCF 파일 받기</a>
+  <button type="button" id="dismiss">닫기</button>
+</dialog>
+<script>
+const form = document.getElementById('issue-form');
+const shareUrl = document.getElementById('share-url');
+const status = document.getElementById('issue-status');
+const getContact = (params) => {
+  const name = (params.get('name') || '').trim();
+  const title = (params.get('title') || '').trim();
+  const phone = (params.get('phone') || '').trim();
+  const email = (params.get('email') || '').trim();
+  const dial = phone.replace(/[ -]/g, '');
+  if (!name || name.length > 40 || !title || title.length > 80 ||
+      phone.length > 24 || !/^\+?\d{7,15}$/.test(dial) ||
+      email.length > 120 || !/^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) return null;
+  return { name, title, phone, email };
+};
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const contact = getContact(new URLSearchParams(new FormData(form)));
+  status.textContent = '';
+  if (!contact) {
+    status.textContent = '입력한 이름, 직함, 전화번호, 이메일을 확인해 주세요.';
+    return;
+  }
+  const url = new URL(location.href);
+  url.hash = new URLSearchParams(contact).toString();
+  shareUrl.value = url.href;
+  document.getElementById('view-card').href = url.href;
+  document.getElementById('copy-status').textContent = '';
+  document.getElementById('result').hidden = false;
+  shareUrl.focus();
+});
+
+document.getElementById('copy-link').addEventListener('click', async () => {
+  const feedback = document.getElementById('copy-status');
+  try {
+    await navigator.clipboard.writeText(shareUrl.value);
+    feedback.textContent = '링크를 복사했습니다.';
+  } catch {
+    shareUrl.select();
+    feedback.textContent = '선택된 링크를 복사해 주세요.';
+  }
+});
+
+function showCard(contact) {
+  const card = document.getElementById('issued-card');
+  card.querySelector('.name').textContent = contact.name;
+  card.querySelector('.title').textContent = contact.title;
+  document.title = contact.name + ' · 아세아 전자명함';
+  const [phoneRow, emailRow] = card.querySelectorAll('.list a');
+  const telephone = 'tel:' + contact.phone.replace(/[ -]/g, '');
+  phoneRow.href = telephone;
+  phoneRow.querySelector('.vl').textContent = contact.phone;
+  emailRow.href = 'mailto:' + encodeURIComponent(contact.email).replace('%40', '@');
+  emailRow.querySelector('.vl').textContent = contact.email;
+  document.getElementById('open-contact').href = telephone;
+
+  const escapeVcard = (value) => value.replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n').replace(/[;,]/g, '\\$&');
+  const lines = [
+    'BEGIN:VCARD', 'VERSION:3.0',
+    'N;CHARSET=UTF-8:' + escapeVcard(contact.name) + ';;;;',
+    'FN;CHARSET=UTF-8:' + escapeVcard(contact.name),
+    'ORG;CHARSET=UTF-8:아세아항공직업전문학교',
+    'TITLE;CHARSET=UTF-8:' + escapeVcard(contact.title),
+    'TEL;TYPE=CELL,VOICE:' + escapeVcard(contact.phone),
+    'EMAIL;TYPE=INTERNET,WORK:' + escapeVcard(contact.email),
+    'ADR;TYPE=WORK;CHARSET=UTF-8:;;서울특별시 영등포구 당산로32길 16;;;;대한민국',
+    'URL:https://www.asea.or.kr/intro', 'END:VCARD', ''
+  ];
+  const file = new File([lines.join('\r\n')], 'contact.vcf', { type: 'text/vcard' });
+  const fileUrl = URL.createObjectURL(file);
+  const save = document.getElementById('save');
+  save.href = fileUrl;
+  const download = document.getElementById('download-contact');
+  download.href = fileUrl;
+  download.download = file.name;
+  const dialog = document.getElementById('contact');
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua) && typeof dialog.showModal === 'function') {
+    save.setAttribute('aria-haspopup', 'dialog');
+    save.addEventListener('click', (event) => {
+      event.preventDefault();
+      dialog.showModal();
+    });
+    document.getElementById('dismiss').addEventListener('click', () => dialog.close());
+  } else if (/iPhone|iPad/i.test(ua) && /KAKAOTALK/i.test(ua)) {
+    save.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+    document.getElementById('tip').textContent = '기본 브라우저에서 명함을 연 뒤 연락처에 저장을 눌러 주세요.';
+  }
+  document.getElementById('issue').hidden = true;
+  card.hidden = false;
+}
+
+if (location.hash) {
+  const contact = getContact(new URLSearchParams(location.hash.slice(1)));
+  if (contact) showCard(contact);
+  else status.textContent = '명함 링크의 정보가 올바르지 않습니다.';
+}
+window.addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
