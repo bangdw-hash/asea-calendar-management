@@ -43,6 +43,15 @@ dialog:not([open]){display:none}
 #postcode-search{margin-top:8px}
 #postcode-results{height:380px;margin:8px 0}
 #issued-card .vl{overflow-wrap:anywhere}
+#issued-card a.row:hover,#address-row summary:hover{background:#f5f8ff}
+#issued-card .row:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+#address-row{border-bottom:1px solid #eef0f4}
+#address-row summary{cursor:pointer;border-bottom:0;list-style:none}
+#address-row summary::-webkit-details-marker{display:none}
+#address-postcode{margin-top:4px;color:#6b7280;font-size:12px}
+#address-actions{padding:0 0 12px 32px}
+#copy-address{padding:7px 12px;border:1px solid var(--primary);border-radius:6px;background:#fff;color:var(--primary);font:inherit;font-size:13px;cursor:pointer}
+#address-status{margin-top:4px;font-size:12px;color:#4b5563}
 </style>
 </head>
 <body>
@@ -82,8 +91,8 @@ dialog:not([open]){display:none}
   <div class="list">
     <a class="row" ><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="lb">핸드폰</div><div class="vl"></div></div></a>
     <a class="row" ><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><div><div class="lb">이메일</div><div class="vl"></div></div></a>
-    <div class="row" id="address-row" hidden><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><div class="lb">주소</div><a class="vl" id="map-link" target="_blank" rel="noopener"></a></div></div>
-    <a class="row" id="website-row" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><div><div class="lb">홈페이지</div><div class="vl"></div></div></a>
+    <details id="address-row" hidden><summary class="row"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><div class="lb">주소</div><div class="vl" id="address-text"></div><div id="address-postcode"></div></div></summary><div id="address-actions"><button type="button" id="copy-address">주소 복사하기</button><div id="address-status" role="status"></div></div></details>
+    <a class="row" id="website-row" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><div><div class="lb">홈페이지</div><div class="vl"></div></div></a>
   </div>
   <div class="act">
     <a class="btn" id="save" ><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>연락처에 저장</a>
@@ -227,10 +236,19 @@ function showCard(contact) {
   emailRow.querySelector('.vl').textContent = contact.email;
   const fullAddress = [contact.address, contact.detail].filter(Boolean).join(' ');
   if (contact.address) {
-    const map = document.getElementById('map-link');
-    map.href = 'https://map.naver.com/p/search/' + encodeURIComponent(contact.address);
-    map.textContent = '(' + contact.postcode + ') ' + fullAddress;
+    const addressText = document.getElementById('address-text');
+    addressText.textContent = fullAddress;
+    document.getElementById('address-postcode').textContent = '우편번호 ' + contact.postcode;
     document.getElementById('address-row').hidden = false;
+    document.getElementById('copy-address').addEventListener('click', async () => {
+      const feedback = document.getElementById('address-status');
+      try {
+        await navigator.clipboard.writeText('(' + contact.postcode + ') ' + fullAddress);
+        feedback.textContent = '주소를 복사했습니다.';
+      } catch {
+        feedback.textContent = '주소와 우편번호를 길게 눌러 복사해 주세요.';
+      }
+    });
   }
   const website = contact.website ? new URL(contact.website).href : '';
   if (website) {
