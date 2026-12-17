@@ -53,13 +53,13 @@ dialog:not([open]){display:none}
     <label>전화번호 <input name="phone" type="tel" maxlength="24" pattern="[+0-9\x20\x2D]{7,24}" required></label>
     <label>이메일 <input name="email" type="email" maxlength="120" required></label>
     <label>홈페이지 주소 (선택) <input name="website" type="url" maxlength="512" placeholder="https://www.asea.or.kr/intro"></label>
-    <label>도로명주소 <input name="address" readonly placeholder="주소 검색으로 선택"></label>
+    <label>도로명주소 (선택) <input name="address" readonly placeholder="주소 검색으로 선택"></label>
     <label>우편번호 <input name="postcode" readonly></label>
     <button class="btn" id="postcode-search" type="button">주소·우편번호 검색</button>
     <div id="postcode-results" hidden></div>
     <p id="postcode-status" role="status"></p>
     <label>상세주소 (선택) <input name="detail" maxlength="100" placeholder="층, 호 등"></label>
-    <p>주소를 선택하지 않으면 영등포캠퍼스 주소가 표시됩니다.</p>
+    <p>주소와 홈페이지는 입력한 항목만 명함에 표시됩니다.</p>
     <p>입력한 정보는 공유 링크에 포함됩니다. 링크를 받은 사람은 명함 정보를 볼 수 있습니다.</p>
     <button class="btn">발급</button>
   </form>
@@ -80,8 +80,8 @@ dialog:not([open]){display:none}
   <div class="list">
     <a class="row" ><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="lb">핸드폰</div><div class="vl"></div></div></a>
     <a class="row" ><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><div><div class="lb">이메일</div><div class="vl"></div></div></a>
-    <div class="row" id="address-row"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><div class="lb">영등포캠퍼스</div><a class="vl" id="map-link" target="_blank" rel="noopener">서울특별시 영등포구 당산로32길 16</a></div></div>
-    <a class="row" href="https://www.asea.or.kr/intro" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><div><div class="lb">홈페이지</div><div class="vl">https://www.asea.or.kr/intro</div></div></a>
+    <div class="row" id="address-row" hidden><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><div class="lb">주소</div><a class="vl" id="map-link" target="_blank" rel="noopener"></a></div></div>
+    <a class="row" id="website-row" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><div><div class="lb">홈페이지</div><div class="vl"></div></div></a>
   </div>
   <div class="act">
     <a class="btn" id="save" ><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>연락처에 저장</a>
@@ -214,22 +214,26 @@ function showCard(contact) {
   card.querySelector('.name').textContent = contact.name;
   card.querySelector('.title').textContent = contact.title;
   document.title = contact.name + ' · 아세아 전자명함';
-  const [phoneRow, emailRow, websiteRow] = card.querySelectorAll('.list > a');
+  const [phoneRow, emailRow] = card.querySelectorAll('.list > a');
   const telephone = 'tel:' + contact.phone.replace(/[ -]/g, '');
   phoneRow.href = telephone;
   phoneRow.querySelector('.vl').textContent = contact.phone;
   emailRow.href = 'mailto:' + encodeURIComponent(contact.email).replace('%40', '@');
   emailRow.querySelector('.vl').textContent = contact.email;
-  const roadAddress = contact.address || '서울특별시 영등포구 당산로32길 16';
-  const fullAddress = [roadAddress, contact.detail].filter(Boolean).join(' ');
-  const map = document.getElementById('map-link');
-  map.href = 'https://map.naver.com/p/search/' + encodeURIComponent(roadAddress);
-  map.textContent = [contact.postcode && '(' + contact.postcode + ')', fullAddress].filter(Boolean).join(' ');
-  if (contact.address) document.querySelector('#address-row .lb').textContent = '주소';
-  const website = contact.website ? new URL(contact.website).href : 'https://www.asea.or.kr/intro';
-  websiteRow.href = website;
-  websiteRow.querySelector('.vl').textContent = website;
-  websiteRow.querySelector('.vl').style.overflowWrap = 'anywhere';
+  const fullAddress = [contact.address, contact.detail].filter(Boolean).join(' ');
+  if (contact.address) {
+    const map = document.getElementById('map-link');
+    map.href = 'https://map.naver.com/p/search/' + encodeURIComponent(contact.address);
+    map.textContent = '(' + contact.postcode + ') ' + fullAddress;
+    document.getElementById('address-row').hidden = false;
+  }
+  const website = contact.website ? new URL(contact.website).href : '';
+  if (website) {
+    const websiteRow = document.getElementById('website-row');
+    websiteRow.href = website;
+    websiteRow.querySelector('.vl').textContent = website;
+    websiteRow.hidden = false;
+  }
   document.getElementById('open-contact').href = telephone;
 
   const escapeVcard = (value) => value.replace(/\\/g, '\\\\')
@@ -242,9 +246,12 @@ function showCard(contact) {
     'TITLE;CHARSET=UTF-8:' + escapeVcard(contact.title),
     'TEL;TYPE=CELL,VOICE:' + escapeVcard(contact.phone),
     'EMAIL;TYPE=INTERNET,WORK:' + escapeVcard(contact.email),
-    'ADR;TYPE=WORK;CHARSET=UTF-8:;;' + escapeVcard(fullAddress) + ';;;' + contact.postcode + ';대한민국',
-    'URL:' + website, 'END:VCARD', ''
   ];
+  if (contact.address) {
+    lines.push('ADR;TYPE=WORK;CHARSET=UTF-8:;;' + escapeVcard(fullAddress) + ';;;' + contact.postcode + ';대한민국');
+  }
+  if (website) lines.push('URL:' + website);
+  lines.push('END:VCARD', '');
   const file = new File([lines.join('\r\n')], 'contact.vcf', { type: 'text/vcard' });
   const fileUrl = URL.createObjectURL(file);
   const save = document.getElementById('save');
