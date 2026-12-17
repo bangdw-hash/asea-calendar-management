@@ -58,16 +58,21 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#f4f
   var intent = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;' +
     'S.name=' + encodeURIComponent('방시원') + ';S.company=' + encodeURIComponent('아세아항공직업전문학교') + ';' +
     'S.job_title=' + encodeURIComponent('기획차장') + ';S.phone=01020555883;S.email=bangsw%40asea.or.kr;' +
-    'S.postal=' + encodeURIComponent('서울특별시 영등포구 당산로32길 16') + ';end';
+    'S.postal=' + encodeURIComponent('서울특별시 영등포구 당산로32길 16') + ';S.browser_fallback_url=' + encodeURIComponent(vcf) + ';end';
   if (isKakao) {
     // 카카오톡 인앱 브라우저에서는 연락처 앱 호출이 막히므로 기본 브라우저로 넘김
     btn.addEventListener('click', function (e) {
       e.preventDefault();
-      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(isAndroid ? page : vcf);
+      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(isAndroid ? page + '?go=1' : vcf);
     });
-    tip.textContent = '버튼을 누르면 기본 브라우저로 열립니다.' + (isAndroid ? ' 열린 화면에서 한 번 더 눌러 주세요.' : '');
+    tip.textContent = '버튼을 누르면 기본 브라우저로 열려 저장 화면이 나타납니다.';
   } else if (isAndroid) {
     btn.setAttribute('href', intent);
+    // 카카오톡에서 넘어온 경우(?go=1) 저장 화면을 자동으로 호출. 막히면 버튼을 눌러 주세요.
+    if (/[?&]go=1/.test(location.search)) {
+      tip.textContent = '저장 화면이 열리지 않으면 위 버튼을 눌러 주세요.';
+      setTimeout(function () { location.href = intent; }, 300);
+    }
   }
   // iOS: .vcf 로 바로 이동 → 사파리가 '새로운 연락처' 화면을 띄움 (download 속성 사용 안 함)
 })();
