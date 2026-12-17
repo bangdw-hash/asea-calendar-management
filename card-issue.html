@@ -204,7 +204,12 @@ form.addEventListener('submit', (event) => {
   }
   const url = new URL(location.href);
   url.hash = new URLSearchParams(contact).toString();
-  shareUrl.value = url.href;
+  const previewUrl = new URL('/card', 'https://asea-card-share.unitedtapir8.chatgpt.site');
+  for (const key of ['organization', 'title', 'name']) {
+    previewUrl.searchParams.set(key, contact[key]);
+  }
+  previewUrl.hash = url.hash;
+  shareUrl.value = previewUrl.href;
   document.getElementById('view-card').href = url.href;
   document.getElementById('copy-status').textContent = '';
   document.getElementById('result').hidden = false;
