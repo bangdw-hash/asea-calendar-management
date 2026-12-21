@@ -104,7 +104,7 @@
     } else if (t === 'qr') {
       h = '<div class="qrbox">' + (v ? '<div class="addrbox"><b>' + E(v) + '</b></div>' : '') + '<div class="row" style="margin-top:8px"><button type="button" class="btn btn-secondary btn-sm" data-f="qrscan">' + ic('scan', 16) + ' 카메라로 스캔</button></div>' + (q.allowManual !== false ? '<input class="fld" style="margin-top:8px" data-f="qrtext" maxlength="500" placeholder="스캔이 안 되면 코드를 직접 입력" value="' + E(v || '') + '">' : '') + '</div>';
     } else if (t === 'consent') {
-      h = (q.text ? '<div class="consent">' + E(q.text) + '</div>' : '') + '<label class="chk consentchk"><input type="checkbox" data-f="consent" ' + (v === true ? 'checked' : '') + '> ' + E(q.checkLabel || '동의합니다.') + '</label>';
+      h = (q.text ? (q.fold ? '<details class="consent-fold"><summary>' + E(q.foldLabel || '자세히 보기') + '</summary><div class="consent">' + E(q.text) + '</div></details>' : '<div class="consent">' + E(q.text) + '</div>') : '') + '<label class="chk consentchk"><input type="checkbox" data-f="consent" ' + (v === true ? 'checked' : '') + '> ' + E(q.checkLabel || '동의합니다.') + '</label>';
     }
     return h;
   }
