@@ -24,6 +24,13 @@
   };
   function ic(name, size, filled) { return '<svg class="ico" width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="' + (filled ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[name] || '') + '</svg>'; }
 
+  // 전화번호 자동 하이픈: 숫자만 남겨 02-###-####(02-####-####), 010-####-####, 0XX-###-####(0XX-####-####) 형태로 표시
+  function fmtPhone(v) {
+    var d = String(v || '').replace(/\D/g, ''), a;
+    if (d.indexOf('02') === 0) { d = d.slice(0, 10); var m = d.length >= 10 ? 6 : 5; a = [d.slice(0, 2), d.slice(2, m), d.slice(m)]; }
+    else { d = d.slice(0, 11); var big = d.indexOf('010') === 0 || d.length === 11, m2 = big ? 7 : 6; a = [d.slice(0, 3), d.slice(3, m2), d.slice(m2)]; }
+    return a.filter(Boolean).join('-');
+  }
   function ansOf(q, ctx) { return (ctx.a || {})[q.id]; }
   function reqMark(q) { return S.isRequired(q) && q.type !== 'block' ? '<span class="req" aria-label="필수">*</span>' : ''; }
   function opts(q, ctx) {
@@ -219,7 +226,9 @@
     });
     root.addEventListener('input', function (e) {
       var t = e.target.closest('[data-f]'); if (!t) return; var i = qinfo(t); if (!i) return; var f = t.getAttribute('data-f'), q = i.q;
-      if (f === 'text') { set(i, t.value); var c = i.qel.querySelector('[data-cnt]'); if (c) c.textContent = t.value.length; return changed(i, false); }
+      if (f === 'text') {
+        if (i.q.format === 'phone' && t.value.charAt(0) !== '+') { var pf = fmtPhone(t.value); if (pf !== t.value) t.value = pf; }
+        set(i, t.value); var c = i.qel.querySelector('[data-cnt]'); if (c) c.textContent = t.value.length; return changed(i, false); }
       if (f === 'other') { env.getAns(i.scope)[i.qid + '_other'] = t.value; return changed(i, false); }
       if (f === 'slider') { var val = Number(t.value); set(i, val); var sv = i.qel.querySelector('[data-sv]'); if (sv) sv.textContent = val + (q.unit || ''); return changed(i, false); }
       if (f === 'sum') { var a = env.getAns(i.scope), sm = Object.assign({}, (a[i.qid] && typeof a[i.qid] === 'object') ? a[i.qid] : {}), o = t.getAttribute('data-o'); if (t.value === '') delete sm[o]; else sm[o] = Number(t.value); set(i, sm); var tot = S.num(q.total) != null ? S.num(q.total) : 100, sum = Object.keys(sm).reduce(function (s, k) { return s + (Number(sm[k]) || 0); }, 0), el = i.qel.querySelector('[data-sumtot]'); if (el) { el.innerHTML = '합계 <b>' + sum + '</b> / ' + tot + E(q.unit || '') + ' (남음 ' + (tot - sum) + ')'; el.classList.toggle('ok', Math.abs(sum - tot) < 1e-9); } return changed(i, false); }
