@@ -268,8 +268,15 @@
   }
   function jsonEditor() {
     A.modal('<h3>설문 정의 JSON 편집</h3><p class="muted">문항·안내문·척도 전체를 직접 편집합니다. 형식이 잘못되면 적용되지 않습니다.</p><textarea id="js" class="fld" rows="22" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px">' + E(JSON.stringify(A.work.def, null, 2)) + '</textarea><div id="jse"></div>' +
+      (window.SVY_CATALOG ? '<div class="row" style="margin-top:8px"><select id="tplpick" class="fld" style="max-width:360px"><option value="">기본 양식 최신본으로 채우기…</option>' + window.SVY_CATALOG.list.map(function (t) { return '<option value="' + E(t.k) + '">' + E(t.t) + '</option>'; }).join('') + '</select><button class="btn btn-secondary btn-sm" data-fill="1">채우기</button><span class="muted">선택한 양식으로 위 내용을 바꿉니다. 「적용」과 「저장」을 눌러야 반영됩니다.</span></div>' : '') +
       '<div class="btn-row"><button class="btn btn-ghost" data-r="0">취소</button><button class="btn btn-primary" data-r="1">적용</button></div>', function (bg, close) {
       bg.addEventListener('click', function (e) {
+        if (e.target.closest('[data-fill]')) {
+          var k = bg.querySelector('#tplpick').value, g = k && window.SVY_CATALOG.get(k);
+          if (!g) { bg.querySelector('#jse').innerHTML = '<div class="msg warn">채울 양식을 먼저 선택해 주십시오.</div>'; return; }
+          if (!confirm('「' + g.meta.t + '」 양식으로 위 내용을 바꿉니다. 현재 편집 중인 내용은 사라집니다. 계속하시겠습니까?')) return;
+          bg.querySelector('#js').value = JSON.stringify(g.def, null, 2); bg.querySelector('#jse').innerHTML = '<div class="msg ok">양식을 채웠습니다. 「적용」을 누른 뒤 우측 상단 「저장」을 눌러 주십시오.</div>'; return;
+        }
         var b = e.target.closest('[data-r]'); if (!b) return; if (b.getAttribute('data-r') === '0') return close();
         try { var o = JSON.parse(bg.querySelector('#js').value); var l = A.lintDef(o); if (l.errs.length && !confirm('점검 오류가 ' + l.errs.length + '건 있습니다.\n' + l.errs.slice(0, 5).join('\n') + '\n그래도 적용하시겠습니까?')) return; A.work.def = o; A.markDirty(); close(); A.tabs.questions(document.getElementById('tabbody')); }
         catch (er) { bg.querySelector('#jse').innerHTML = '<div class="msg err">JSON 형식 오류: ' + E(er.message) + '</div>'; }
