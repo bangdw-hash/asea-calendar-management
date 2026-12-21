@@ -213,6 +213,7 @@ canvas.sig{display:block;width:100%;height:auto;aspect-ratio:600/220;touch-actio
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row .sp{flex:1}
 .addrbox{padding:10px 12px;border-radius:var(--r);background:var(--primary-lt);border:1px solid color-mix(in srgb,var(--primary) 30%,#fff);word-break:keep-all}
+.consent-fold{margin:6px 0}.consent-fold>summary{cursor:pointer;font-size:calc(13px*var(--fs));color:var(--primary);padding:6px 0}.consent-fold .consent{margin-top:4px}
 .consent{white-space:pre-line;max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;background:var(--gray-lt);font-size:calc(13px*var(--fs));margin:6px 0}
 .chk{display:flex;gap:8px;align-items:center;padding:6px 0;font-weight:500}
 .chk input{width:20px;height:20px;accent-color:var(--primary)}
