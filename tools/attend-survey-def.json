@@ -1,0 +1,943 @@
+{
+  "mode": "general",
+  "intro": {
+    "title": "재학생 출석환경 실태조사",
+    "subtitle": "통학·학업·생활 환경과 출석 영향 요인",
+    "org": "아세아항공직업전문학교 교육처",
+    "timeNote": "응답 소요시간은 약 5분입니다.",
+    "rewardText": "응답자 중 10명을 추첨하여 커피쿠폰을 드립니다. 응모를 원하시면 설문 마지막 화면에 이름과 연락처를 입력해 주십시오. (입력은 선택이며, 입력하지 않아도 설문 제출에는 지장이 없습니다.)",
+    "notice": [
+      {
+        "k": "목적",
+        "v": "재학생 여러분의 출석환경(통학·학업·생활)을 파악하여 수업 운영과 학생 지원 방안을 마련하는 데 활용합니다."
+      },
+      {
+        "k": "익명성",
+        "v": "응답 내용은 통계 목적으로만 사용하며 담당 교수 등 외부에 개별 공개하지 않습니다. 응답 여부와 내용은 성적·출결과 전혀 관계가 없으며 어떠한 불이익도 없습니다. 이름·연락처는 경품 당첨자 확인에만 사용하고 추첨·발송 후 파기합니다."
+      },
+      {
+        "k": "유의사항",
+        "v": "정답이 없는 질문입니다. 이번 학기 본인의 실제 상황을 솔직하게 답해 주십시오. 별도 안내가 없으면 하나만 선택합니다."
+      },
+      {
+        "k": "문의",
+        "v": "교육처 02-714-1259"
+      }
+    ],
+    "doneNote": "끝까지 응답해 주셔서 감사합니다. 학업이나 생활에 어려움이 있다면 혼자 고민하지 마시고 담당 지도교수 또는 교육처(02-714-1259)로 편하게 상담을 요청해 주십시오. 상담 내용은 비밀이 보장됩니다."
+  },
+  "scales": {
+    "likert5": [
+      {
+        "v": 5,
+        "label": "매우 그렇다"
+      },
+      {
+        "v": 4,
+        "label": "그렇다"
+      },
+      {
+        "v": 3,
+        "label": "보통이다"
+      },
+      {
+        "v": 2,
+        "label": "아니다"
+      },
+      {
+        "v": 1,
+        "label": "전혀 아니다"
+      }
+    ],
+    "yesno": [
+      {
+        "v": 1,
+        "label": "예"
+      },
+      {
+        "v": 0,
+        "label": "아니오"
+      }
+    ],
+    "amount5": [
+      {
+        "v": 1,
+        "label": "매우 적다"
+      },
+      {
+        "v": 2,
+        "label": "적다"
+      },
+      {
+        "v": 3,
+        "label": "적당하다"
+      },
+      {
+        "v": 4,
+        "label": "많다"
+      },
+      {
+        "v": 5,
+        "label": "매우 많다"
+      }
+    ],
+    "agree5": [
+      {
+        "v": 1,
+        "label": "전혀 아니다"
+      },
+      {
+        "v": 2,
+        "label": "아니다"
+      },
+      {
+        "v": 3,
+        "label": "보통이다"
+      },
+      {
+        "v": 4,
+        "label": "그렇다"
+      },
+      {
+        "v": 5,
+        "label": "매우 그렇다"
+      }
+    ]
+  },
+  "basic": [],
+  "sections": [
+    {
+      "id": "S1",
+      "title": "Ⅰ. 통학 · 주거 환경",
+      "note": "",
+      "questions": [
+        {
+          "id": "Q1",
+          "type": "single",
+          "label": "현재 거주 형태는 무엇입니까? (학교 기숙사를 선택하면 통학 문항을 건너뜁니다.)",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "본가(가족과 함께)"
+            },
+            {
+              "id": "o2",
+              "label": "자취·하숙"
+            },
+            {
+              "id": "o3",
+              "label": "학교 기숙사"
+            },
+            {
+              "id": "o4",
+              "label": "친척·지인 집"
+            }
+          ],
+          "other": true
+        },
+        {
+          "id": "Q2",
+          "type": "single",
+          "label": "집에서 학교까지 편도 통학시간은 얼마나 걸립니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "30분 미만"
+            },
+            {
+              "id": "o2",
+              "label": "30분~1시간 미만"
+            },
+            {
+              "id": "o3",
+              "label": "1시간~1시간 30분 미만"
+            },
+            {
+              "id": "o4",
+              "label": "1시간 30분~2시간 미만"
+            },
+            {
+              "id": "o5",
+              "label": "2시간 이상"
+            }
+          ],
+          "showIf": {
+            "q": "Q1",
+            "op": "ne",
+            "v": "o3"
+          }
+        },
+        {
+          "id": "Q3",
+          "type": "single",
+          "label": "주로 이용하는 통학수단은 무엇입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "도보·자전거"
+            },
+            {
+              "id": "o2",
+              "label": "지하철"
+            },
+            {
+              "id": "o3",
+              "label": "버스"
+            },
+            {
+              "id": "o4",
+              "label": "지하철+버스 환승"
+            },
+            {
+              "id": "o5",
+              "label": "자가용·오토바이"
+            }
+          ],
+          "other": true,
+          "showIf": {
+            "q": "Q1",
+            "op": "ne",
+            "v": "o3"
+          }
+        },
+        {
+          "id": "Q4",
+          "type": "single",
+          "label": "통학할 때 가장 불편한 점은 무엇입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "긴 소요시간"
+            },
+            {
+              "id": "o2",
+              "label": "잦은 환승"
+            },
+            {
+              "id": "o3",
+              "label": "혼잡"
+            },
+            {
+              "id": "o4",
+              "label": "교통비 부담"
+            },
+            {
+              "id": "o5",
+              "label": "이른 1교시 등교"
+            },
+            {
+              "id": "o6",
+              "label": "불편 없음"
+            }
+          ],
+          "other": true,
+          "showIf": {
+            "q": "Q1",
+            "op": "ne",
+            "v": "o3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "title": "Ⅱ. 학업 환경",
+      "note": "",
+      "questions": [
+        {
+          "id": "Q5",
+          "type": "scale",
+          "label": "이번 학기 학점 과목(전공·교양)의 수업량은 어떻다고 느낍니까?",
+          "scope": "common",
+          "required": true,
+          "scale": "amount5"
+        },
+        {
+          "id": "Q6",
+          "type": "scale",
+          "label": "이번 학기 자격증과목·취업준비과목 등 비학점 과목의 수업량은 어떻다고 느낍니까? (해당 과목이 없으면 응답하지 않고 넘어가십시오.)",
+          "scope": "common",
+          "required": false,
+          "scale": "amount5"
+        },
+        {
+          "id": "Q7",
+          "type": "single",
+          "label": "출석하기 가장 힘든 수업 시간대는 언제입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "1교시(아침)"
+            },
+            {
+              "id": "o2",
+              "label": "점심 직후"
+            },
+            {
+              "id": "o3",
+              "label": "공강 뒤 수업"
+            },
+            {
+              "id": "o4",
+              "label": "늦은 오후·마지막 교시"
+            },
+            {
+              "id": "o5",
+              "label": "특별히 없음"
+            }
+          ]
+        },
+        {
+          "id": "Q8",
+          "type": "single",
+          "label": "온라인 교양 과목은 주로 어떻게 수강합니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "매주 제때 수강한다"
+            },
+            {
+              "id": "o2",
+              "label": "며칠씩 몰아서 수강한다"
+            },
+            {
+              "id": "o3",
+              "label": "자주 놓치거나 마감 직전에 수강한다"
+            }
+          ]
+        },
+        {
+          "id": "Q9",
+          "type": "single",
+          "label": "학점인정을 받으려면 과목별 출석률 80% 이상이 필요하다는 기준을 알고 있습니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "정확히 알고 있다"
+            },
+            {
+              "id": "o2",
+              "label": "대략 알고 있다"
+            },
+            {
+              "id": "o3",
+              "label": "몰랐다"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "Ⅲ. 경제 · 생활 환경",
+      "note": "",
+      "questions": [
+        {
+          "id": "Q10",
+          "type": "single",
+          "label": "이번 학기 중 아르바이트(시간제 근로)를 했습니까? (아니오를 선택하면 15번으로 이동합니다.)",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "예"
+            },
+            {
+              "id": "o2",
+              "label": "아니오"
+            }
+          ]
+        },
+        {
+          "id": "Q11",
+          "type": "multi",
+          "label": "아르바이트를 하는 주된 이유는 무엇입니까? (최대 2개 선택)",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "생활비 마련"
+            },
+            {
+              "id": "o2",
+              "label": "등록금 마련"
+            },
+            {
+              "id": "o3",
+              "label": "용돈 충당"
+            },
+            {
+              "id": "o4",
+              "label": "가족 생계 지원"
+            },
+            {
+              "id": "o5",
+              "label": "경력·사회경험"
+            }
+          ],
+          "other": true,
+          "maxSel": 2,
+          "showIf": {
+            "q": "Q10",
+            "op": "eq",
+            "v": "o1"
+          }
+        },
+        {
+          "id": "Q12",
+          "type": "multi",
+          "label": "주로 일하는 시간대는 언제입니까? (해당하는 것 모두 선택)",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "주중 낮(수업 시간과 겹침)"
+            },
+            {
+              "id": "o2",
+              "label": "주중 저녁(18~22시)"
+            },
+            {
+              "id": "o3",
+              "label": "야간·심야(22시 이후)"
+            },
+            {
+              "id": "o4",
+              "label": "주말"
+            },
+            {
+              "id": "o5",
+              "label": "불규칙(교대 근무 등)"
+            }
+          ],
+          "showIf": {
+            "q": "Q10",
+            "op": "eq",
+            "v": "o1"
+          }
+        },
+        {
+          "id": "Q13",
+          "type": "single",
+          "label": "일주일에 일하는 시간은 모두 합해 몇 시간입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "10시간 미만"
+            },
+            {
+              "id": "o2",
+              "label": "10~20시간 미만"
+            },
+            {
+              "id": "o3",
+              "label": "20~30시간 미만"
+            },
+            {
+              "id": "o4",
+              "label": "30시간 이상"
+            }
+          ],
+          "showIf": {
+            "q": "Q10",
+            "op": "eq",
+            "v": "o1"
+          }
+        },
+        {
+          "id": "Q14",
+          "type": "scale",
+          "label": "“아르바이트 때문에 수업 출석이나 과제에 지장을 받는다.”",
+          "scope": "common",
+          "required": true,
+          "scale": "agree5",
+          "showIf": {
+            "q": "Q10",
+            "op": "eq",
+            "v": "o1"
+          }
+        },
+        {
+          "id": "Q15",
+          "type": "single",
+          "label": "학업 외에 맡고 있는 책임(가족 돌봄·간병, 가사, 가업 돕기 등)이 있습니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "없다"
+            },
+            {
+              "id": "o2",
+              "label": "가끔 있다"
+            },
+            {
+              "id": "o3",
+              "label": "자주 있다"
+            }
+          ]
+        },
+        {
+          "id": "Q16",
+          "type": "single",
+          "label": "평일 하루 평균 수면시간은 어느 정도입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "5시간 미만"
+            },
+            {
+              "id": "o2",
+              "label": "5~6시간 미만"
+            },
+            {
+              "id": "o3",
+              "label": "6~7시간 미만"
+            },
+            {
+              "id": "o4",
+              "label": "7시간 이상"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "title": "Ⅳ. 출석 실태와 영향 요인",
+      "note": "",
+      "questions": [
+        {
+          "id": "Q17",
+          "type": "single",
+          "label": "이번 학기 수강 과목 중 출석률 80%에 못 미칠 것 같은 과목은 몇 개입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "없다"
+            },
+            {
+              "id": "o2",
+              "label": "1과목"
+            },
+            {
+              "id": "o3",
+              "label": "2과목"
+            },
+            {
+              "id": "o4",
+              "label": "3과목 이상"
+            }
+          ]
+        },
+        {
+          "id": "Q18",
+          "type": "single",
+          "label": "수업에 지각하거나 조퇴하는 횟수는 어느 정도입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "거의 없다"
+            },
+            {
+              "id": "o2",
+              "label": "주 1회 정도"
+            },
+            {
+              "id": "o3",
+              "label": "주 2~3회"
+            },
+            {
+              "id": "o4",
+              "label": "거의 매일"
+            }
+          ]
+        },
+        {
+          "id": "Q19",
+          "type": "grid",
+          "label": "다음 각 요인이 이번 학기 본인의 출석에 얼마나 영향을 주었습니까? (각 줄마다 하나씩 선택)",
+          "scope": "common",
+          "required": true,
+          "multi": false,
+          "eachRow": true,
+          "rows": [
+            {
+              "id": "r1",
+              "label": "통학(거리·시간·교통)"
+            },
+            {
+              "id": "r2",
+              "label": "아르바이트"
+            },
+            {
+              "id": "r3",
+              "label": "수면 부족·피로"
+            },
+            {
+              "id": "r4",
+              "label": "건강 문제"
+            },
+            {
+              "id": "r5",
+              "label": "스트레스·의욕 저하"
+            },
+            {
+              "id": "r6",
+              "label": "수업량(수업 시간이 많음)"
+            },
+            {
+              "id": "r7",
+              "label": "수업 시간대(1교시 등)"
+            },
+            {
+              "id": "r8",
+              "label": "수업 난이도"
+            },
+            {
+              "id": "r9",
+              "label": "수업 흥미·진행 방식"
+            },
+            {
+              "id": "r10",
+              "label": "전공·진로에 대한 확신 부족"
+            },
+            {
+              "id": "r11",
+              "label": "자격증·취업 준비"
+            },
+            {
+              "id": "r12",
+              "label": "가족·개인 사정"
+            },
+            {
+              "id": "r13",
+              "label": "교우관계·학교 적응"
+            },
+            {
+              "id": "r14",
+              "label": "기타"
+            }
+          ],
+          "cols": [
+            {
+              "id": "c1",
+              "label": "① 전혀 없음"
+            },
+            {
+              "id": "c2",
+              "label": "② 조금"
+            },
+            {
+              "id": "c3",
+              "label": "③ 보통"
+            },
+            {
+              "id": "c4",
+              "label": "④ 큼"
+            },
+            {
+              "id": "c5",
+              "label": "⑤ 매우 큼"
+            }
+          ]
+        },
+        {
+          "id": "Q20",
+          "type": "single",
+          "label": "위 19번의 요인 중 출석에 가장 크게 영향을 준 요인은 무엇입니까?",
+          "scope": "common",
+          "required": true,
+          "display": "dropdown",
+          "options": [
+            {
+              "id": "o1",
+              "label": "통학(거리·시간·교통)"
+            },
+            {
+              "id": "o2",
+              "label": "아르바이트"
+            },
+            {
+              "id": "o3",
+              "label": "수면 부족·피로"
+            },
+            {
+              "id": "o4",
+              "label": "건강 문제"
+            },
+            {
+              "id": "o5",
+              "label": "스트레스·의욕 저하"
+            },
+            {
+              "id": "o6",
+              "label": "수업량(수업 시간이 많음)"
+            },
+            {
+              "id": "o7",
+              "label": "수업 시간대(1교시 등)"
+            },
+            {
+              "id": "o8",
+              "label": "수업 난이도"
+            },
+            {
+              "id": "o9",
+              "label": "수업 흥미·진행 방식"
+            },
+            {
+              "id": "o10",
+              "label": "전공·진로에 대한 확신 부족"
+            },
+            {
+              "id": "o11",
+              "label": "자격증·취업 준비"
+            },
+            {
+              "id": "o12",
+              "label": "가족·개인 사정"
+            },
+            {
+              "id": "o13",
+              "label": "교우관계·학교 적응"
+            },
+            {
+              "id": "o14",
+              "label": "기타"
+            }
+          ]
+        },
+        {
+          "id": "Q21",
+          "type": "scale",
+          "label": "“현재 전공은 나의 진로·적성과 잘 맞는다.”",
+          "scope": "common",
+          "required": true,
+          "scale": "agree5"
+        },
+        {
+          "id": "Q22",
+          "type": "single",
+          "label": "다음 학기 학업 계획은 어떻습니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "계속 수강할 예정"
+            },
+            {
+              "id": "o2",
+              "label": "휴학을 고려 중"
+            },
+            {
+              "id": "o3",
+              "label": "자퇴·편입을 고려 중"
+            },
+            {
+              "id": "o4",
+              "label": "아직 모르겠다"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "title": "Ⅴ. 출석 개선을 위한 의견",
+      "note": "",
+      "questions": [
+        {
+          "id": "Q23",
+          "type": "multi",
+          "label": "출석에 가장 도움이 될 학교의 지원은 무엇입니까? (최대 3개 선택)",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "등교일을 줄이는 시간표 블록화"
+            },
+            {
+              "id": "o2",
+              "label": "1교시 시작시간 조정"
+            },
+            {
+              "id": "o3",
+              "label": "비학점 과목 방학 집중 운영"
+            },
+            {
+              "id": "o4",
+              "label": "온라인·녹화강의 병행"
+            },
+            {
+              "id": "o5",
+              "label": "교내 근로장학·장학금 확대"
+            },
+            {
+              "id": "o6",
+              "label": "통학 교통비 지원"
+            },
+            {
+              "id": "o7",
+              "label": "기숙사 이용 확대"
+            },
+            {
+              "id": "o8",
+              "label": "학습·진로 상담"
+            },
+            {
+              "id": "o9",
+              "label": "결석 위험 알림 서비스"
+            }
+          ],
+          "other": true,
+          "maxSel": 3
+        },
+        {
+          "id": "Q24",
+          "type": "text",
+          "label": "출석률을 높이기 위해 학교에 바라는 점이나 하고 싶은 말을 자유롭게 적어 주십시오. (선택 응답)",
+          "scope": "common",
+          "required": false,
+          "format": "text",
+          "multiline": true,
+          "maxLen": 1000
+        }
+      ]
+    },
+    {
+      "id": "S6",
+      "title": "Ⅵ. 응답자 정보",
+      "note": "",
+      "questions": [
+        {
+          "id": "Q25",
+          "type": "text",
+          "label": "소속 계열을 적어 주십시오. (예: 항공정비)",
+          "scope": "common",
+          "required": true,
+          "format": "text",
+          "multiline": false,
+          "maxLen": 30
+        },
+        {
+          "id": "P1",
+          "type": "text",
+          "label": "이름 (경품 응모 시 입력, 선택)",
+          "scope": "common",
+          "required": false,
+          "format": "text",
+          "multiline": false,
+          "maxLen": 30
+        },
+        {
+          "id": "P2",
+          "type": "text",
+          "label": "연락처 (경품 응모 시 입력, 선택)",
+          "scope": "common",
+          "required": false,
+          "format": "phone",
+          "multiline": false,
+          "maxLen": 20
+        },
+        {
+          "id": "P3",
+          "type": "consent",
+          "label": "개인정보 수집·이용 동의",
+          "scope": "common",
+          "required": true,
+          "fold": true,
+          "foldLabel": "개인정보 수집·이용 안내 보기",
+          "checkLabel": "위 내용에 동의합니다.",
+          "showIf": {
+            "any": [
+              {
+                "q": "P1",
+                "op": "answered"
+              },
+              {
+                "q": "P2",
+                "op": "answered"
+              }
+            ]
+          },
+          "text": "수집 항목: 이름, 연락처\n이용 목적: 이벤트(커피쿠폰) 당첨자 확인 및 쿠폰 발송에 한정합니다. 그 외의 목적으로는 절대 사용하지 않으며 설문 통계·분석에 사용하지 않습니다.\n보관 기간: 추첨·쿠폰 발송 완료 후 즉시 파기합니다.\n동의를 거부할 수 있으며, 이름·연락처를 입력하지 않아도 설문 제출에는 불이익이 없습니다. (다만 경품 추첨 대상에서는 제외됩니다.)"
+        },
+        {
+          "id": "Q26",
+          "type": "single",
+          "label": "학년은 무엇입니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "1학년"
+            },
+            {
+              "id": "o2",
+              "label": "2학년"
+            },
+            {
+              "id": "o3",
+              "label": "3학년"
+            }
+          ]
+        },
+        {
+          "id": "Q27",
+          "type": "single",
+          "label": "연령대는 어떻게 됩니까?",
+          "scope": "common",
+          "required": true,
+          "options": [
+            {
+              "id": "o1",
+              "label": "20세 이하"
+            },
+            {
+              "id": "o2",
+              "label": "21~24세"
+            },
+            {
+              "id": "o3",
+              "label": "25~29세"
+            },
+            {
+              "id": "o4",
+              "label": "30세 이상"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
