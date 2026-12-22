@@ -8,11 +8,39 @@
   /* ───────────── 경로 바인딩 도우미 ───────────── */
   function getPath(o, p) { return p.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
   function setPath(o, p, v) { var ks = p.split('.'), last = ks.pop(), c = o; ks.forEach(function (k) { if (c[k] == null || typeof c[k] !== 'object') c[k] = {}; c = c[k]; }); c[last] = v; }
+  // 일시 입력(날짜 + 시각 직접 입력): datetime-local 입력은 숨기고, 날짜 선택 + 「08:00」·「0800」·「8」 형태로 시각을 직접 쓰는 칸으로 바꿉니다.
+  function parseTime(t) {
+    var d = String(t || '').replace(/[^0-9]/g, ''); if (!d) return null;
+    var hh, mm;
+    if (/^\d{1,2}$/.test(d)) { hh = +d; mm = 0; } else if (d.length === 3) { hh = +d.slice(0, 1); mm = +d.slice(1); } else if (d.length === 4) { hh = +d.slice(0, 2); mm = +d.slice(2); } else return false;
+    if (hh > 23 || mm > 59) return false;
+    return ('0' + hh).slice(-2) + ':' + ('0' + mm).slice(-2);
+  }
+  function enhanceDt(el) {
+    if (el._dtDone) return; el._dtDone = true;
+    var v = el.value || '', dp = v.split('T'), isClose = /close/.test(el.getAttribute('data-path') || '');
+    var wrap = document.createElement('div'); wrap.className = 'dtpair';
+    wrap.innerHTML = '<input class="fld dt-d" type="date" aria-label="날짜"><input class="fld dt-t" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="08:00" aria-label="시각(24시간, 예: 08:00 또는 0800)"><button type="button" class="btn btn-ghost btn-sm dt-x" aria-label="지우기">지우기</button>';
+    el.style.display = 'none'; el.parentNode.insertBefore(wrap, el.nextSibling);
+    var d = wrap.querySelector('.dt-d'), t = wrap.querySelector('.dt-t'), x = wrap.querySelector('.dt-x');
+    d.value = dp[0] || ''; t.value = dp[1] ? dp[1].slice(0, 5) : '';
+    function push() {
+      var tm = parseTime(t.value);
+      if (tm === false) { t.classList.add('bad'); t.title = '시각은 08:00 또는 0800 형태로 입력해 주십시오.'; return; }
+      t.classList.remove('bad'); t.title = '';
+      var nv = '';
+      if (d.value) { if (!tm) tm = isClose ? '23:59' : '00:00'; t.value = tm; nv = d.value + 'T' + tm; } else if (tm) { t.value = tm; }
+      if (el.value !== nv) { el.value = nv; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+    d.addEventListener('change', push); t.addEventListener('change', push); t.addEventListener('blur', push);
+    t.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); push(); t.blur(); } });
+    x.addEventListener('click', function () { d.value = ''; t.value = ''; t.classList.remove('bad'); if (el.value) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); } });
+  }
   // [data-path] 입력 요소를 A.work 와 연결. root: 'work' 기준
   function bindPaths(box, onChange) {
     box.querySelectorAll('[data-path]').forEach(function (el) {
       var p = el.getAttribute('data-path'), v = getPath(A.work, p), t = el.type;
-      if (t === 'checkbox') el.checked = !!v; else if (el.getAttribute('data-dt')) el.value = A.toLocalInput(v); else el.value = v == null ? '' : v;
+      if (t === 'checkbox') el.checked = !!v; else if (el.getAttribute('data-dt')) { el.value = A.toLocalInput(v); enhanceDt(el); } else el.value = v == null ? '' : v;
     });
     function h(e) {
       var el = e.target.closest('[data-path]'); if (!el) return;
@@ -85,7 +113,7 @@
       '<div class="panel"><h3>기본 정보</h3><label class="f">설문 제목</label><input class="fld" data-path="title"><label class="f">학기 표시</label><input class="fld" data-path="semester" placeholder="예: 2026-2"><label class="f">회차 <span class="muted" style="font-weight:400">— 중간·기말 설문을 서로 비교할 때 지정합니다</span></label><select class="fld" data-path="def.round.kind"><option value="">지정 안 함</option><option value="mid">중간 평가</option><option value="final">기말 평가</option></select></div>' +
       '<div class="panel"><h3>공개 설정</h3><label class="f">상태</label><select class="fld" data-path="status"><option value="draft">준비 중 (학생이 접속해도 응답 불가)</option><option value="open">응답 받는 중</option><option value="closed">마감</option></select>' +
       '<div class="grid g2"><div><label class="f">응답 시작 일시 (선택)</label><input class="fld" type="datetime-local" data-path="open_at" data-dt="1"></div><div><label class="f">응답 마감 일시 (선택)</label><input class="fld" type="datetime-local" data-path="close_at" data-dt="1"></div></div>' +
-      '<p class="hint" style="margin-top:8px">상태가 「응답 받는 중」이어도 시작·마감 일시가 있으면 그 기간에만 응답을 받습니다. 변경 후 우측 상단 「저장」을 눌러 주십시오.</p></div>' +
+      '<p class="hint" style="margin-top:8px">상태가 「응답 받는 중」이어도 시작·마감 일시가 있으면 그 기간에만 응답을 받습니다. 시각은 08:00 또는 0800처럼 직접 입력합니다(24시간 표기, 마감 시각을 비우면 23:59). 변경 후 우측 상단 「저장」을 눌러 주십시오.</p></div>' +
       '<div class="panel"><h3>' + I('flask', 16) + ' 테스트 모드</h3><p class="panel-sub">켜 두면 상태와 관계없이 응답을 받고, 같은 기기에서도 여러 번 제출해 볼 수 있습니다. 테스트 응답은 정식 집계에 포함되지 않으며, <b>정식 시작 전에 초기화</b>합니다.</p>' +
       '<label class="chk"><input type="checkbox" data-path="test_mode"> 테스트 모드 사용</label>' +
       '<div class="row" style="margin-top:10px"><span class="badge ' + (item.test_responses ? 'badge-amber' : 'badge-gray') + '">테스트 응답 ' + (item.test_responses || 0) + '건</span><span class="sp"></span>' +

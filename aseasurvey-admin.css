@@ -474,3 +474,5 @@ body:has(.aibar){padding-bottom:230px}
 .aip-it{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:var(--r);background:rgba(255,255,255,.7);min-width:0}
 .aip-it .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-weight:600}.aip-it .m{color:var(--text-2);flex:none;font-size:12px}
 .aip-it.done{color:var(--green)}.aip-it.fail{color:var(--red);background:var(--red-lt)}.aip-it.run{color:var(--primary-dk);background:var(--primary-lt)}.aip-it.wait{color:#94a3b8}
+
+.dtpair{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dtpair .fld{width:auto;flex:0 0 auto}.dtpair .dt-d{min-width:150px}.dtpair .dt-t{width:92px;text-align:center}.dtpair .dt-t.bad{border-color:var(--red);background:var(--red-lt)}
