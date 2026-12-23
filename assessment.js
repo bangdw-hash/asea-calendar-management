@@ -301,7 +301,7 @@ window.AssessmentModule = (function () {
       head.push(sem[0]); cells.push(sum); total += sum;
     });
     head.push('연간 총계'); cells.push(total);
-    var note = '※ 출처: ' + year + '학년도 교수별 상담횟수 현황(' + String(c.asOf || '').replace(/-/g, '.') + ' 조회, 실제 상담자·상담일 기준). 단위: 건, 12월은 진행 중입니다.';
+    var note = '※ 출처: ' + year + '학년도 교수별 상담횟수 현황(' + String(c.asOf || '').replace(/-/g, '.') + ' 조회, ' + (c.basis === 'advisor' ? '담당교수(반) 기준, 다른 교직원이 실시한 상담 포함' : '실제 상담자·상담일 기준') + '). 단위: 건, 12월은 진행 중입니다.';
     return baselineBlock(cls, '4-2-3. 학생 상담 횟수', head, baselineRow('건수', cells), note, true);
   }
 
