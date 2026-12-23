@@ -77,6 +77,15 @@ window.CloudForms = (function () {
       .catch(function (e) { return { ok: false, err: (e && e.message) || String(e), rows: [] }; });
   }
 
+  // 직무역량 「인원 변동 추이」 기준값 — RLS 로 본인 행(관리자는 전체)만 내려온다. 화면에서는 읽기 전용.
+  function enrollment() {
+    var d = db();
+    if (!d) return Promise.resolve({ ok: false, rows: [] });
+    return d.from('competency_enrollment').select('year,email,data')
+      .then(function (res) { return res.error ? { ok: false, err: res.error.message, rows: [] } : { ok: true, rows: res.data || [] }; })
+      .catch(function (e) { return { ok: false, err: (e && e.message) || String(e), rows: [] }; });
+  }
+
   // 감사 로그 기록(민감 액션: 동의, 타인 개인정보 열람/내보내기 등) — 실패해도 조용히 무시.
   function auditLog(actor, area, action, targetRef, detail) {
     var d = db();
@@ -89,7 +98,7 @@ window.CloudForms = (function () {
   }
 
   return {
-    ready: ready, save: save, list: list, auditLog: auditLog,
+    ready: ready, save: save, list: list, auditLog: auditLog, enrollment: enrollment,
     signInWithIdToken: signInWithIdToken, signOut: signOut, getSession: getSession, onAuthStateChange: onAuthStateChange
   };
 })();
