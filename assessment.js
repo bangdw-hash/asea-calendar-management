@@ -262,17 +262,19 @@ window.AssessmentModule = (function () {
   function baselineRow(label, cells) {
     return '<tr><th>' + esc(label) + '</th>' + cells.map(function (v) { return '<td style="text-align:center">' + esc(v) + '</td>'; }).join('') + '</tr>';
   }
-  // 기준 연도가 아닌 해에 본인이 입력해 둔 값은 읽기 전용으로 남겨 보여 준다.
-  function otherYearsHtml(form, year, cls) {
-    var rows = ((form && form.faculty && form.faculty.students) || []).filter(function (r) {
-      return String(r.year).trim().indexOf(year) !== 0 && ((r.s1 && r.s1.reg) || (r.s2 && r.s2.reg));
-    });
-    if (!rows.length) return '';
+  // 본인이 입력해 둔 값(올해 포함)은 추이 표 아래에 읽기 전용으로 보여 준다.
+  function selfInputHtml(form, cls) {
+    var has = function (s) { return !!s && [s.reg, s.leave, s.drop].some(function (v) { return v !== '' && v != null; }); };
+    var rows = ((form && form.faculty && form.faculty.students) || []).filter(function (r) { return has(r.s1) || has(r.s2); });
+    if (!rows.length) {
+      return '<h4 class="' + cls + '-h4">자가 입력 자료</h4>' +
+        (cls === 'pd' ? '<div class="pd-empty">입력 자료 없음</div>' : '<p class="asm-hint">입력 자료 없음</p>');
+    }
     var body = rows.map(function (r) {
       computeStudentRow(r);
-      return baselineRow(r.year, [r.s1.reg, r.s1.done, r.s2.reg, r.s2.done, r.sum.rate]);
+      return baselineRow(r.year, [r.s1.reg, r.s1.leave, r.s1.drop, r.s1.done, r.s2.reg, r.s2.leave, r.s2.drop, r.s2.done, r.sum.rate]);
     }).join('');
-    return baselineBlock(cls, '이전 연도(본인 입력)', ['연도', '1학기 등록', '1학기 수료', '2학기 등록', '2학기 수료', '수료율'], body, '');
+    return baselineBlock(cls, '자가 입력 자료', ['연도', '1학기 등록', '휴학', '자퇴', '수료', '2학기 등록', '휴학', '자퇴', '수료', '수료율'], body, '');
   }
   // 4-2-2: 기준 자료가 있는 교수는 입력표 대신 인원 변동 추이를 보여 준다. 없으면 ''.
   function enrollHtml(email, year, form, cls) {
@@ -287,7 +289,7 @@ window.AssessmentModule = (function () {
       return baselineRow(r.label, [r.s1, signed(-r.grad), signed(r.transfer), signed(r.back), signed(r.aug), signed(r.other), r.s2, signed(-r.leave), r.cur, pctStr(r.cur, r.base) || '-']);
     }).join('');
     var note = '※ 기준: 기획처 재학생 인원 변동 현황(' + asOf + '). 유지율 = 현재 ÷ (1학기 − 졸업 ± 전과 + 복학 + 8월 입학). 「사유 미기재」는 기준 자료에 사유가 없는 증감입니다.';
-    return baselineBlock(cls, '4-2-2. 지도학생 관리 현황 (' + year + '년 인원 변동 추이)', head, body, note) + otherYearsHtml(form, year, cls);
+    return baselineBlock(cls, '4-2-2. 지도학생 관리 현황 (' + year + '년 인원 변동 추이)', head, body, note) + selfInputHtml(form, cls);
   }
   // 4-2-3: 상담횟수 기준 자료가 있으면 월별·학기계·연간 총계를 보여 준다. 없으면 ''.
   function counselHtml(email, year, cls) {
