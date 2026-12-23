@@ -251,16 +251,30 @@ window.AssessmentModule = (function () {
     });
     return t;
   }
-  // 4-2-2 본인 입력값이 기준값과 다르면 항목별로 알려 준다(입력값은 바꾸지 않는다).
-  function enrollDiffs(form, year, total) {
-    var rows = ((form && form.faculty && form.faculty.students) || []).filter(function (r) { return String(r.year).trim().indexOf(year) === 0; });
-    if (!rows.length) return [];
-    var r = rows[0];
-    return [['1학기 등록', r.s1 && r.s1.reg, total.s1], ['2학기 등록', r.s2 && r.s2.reg, total.s2], ['2학기 수료', r.s2 && r.s2.done, total.cur]]
-      .filter(function (x) { return x[1] !== '' && x[1] != null && numOrZero(x[1]) !== x[2]; })
-      .map(function (x) { return x[0] + ' 입력 ' + x[1] + ' / 기준 ' + x[2]; });
-  }
   // cls: 작성 화면('asm')과 상세보기·PDF('pd')의 표 스타일 구분
+  function baselineBlock(cls, title, head, body, note, month) {
+    var table = '<thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    var tag = cls === 'asm' && note ? ' <span class="asm-tag asm-tag-fac">기준 자료</span>' : '';
+    return '<h4 class="' + cls + '-h4">' + esc(title) + tag + '</h4>' +
+      '<div class="' + cls + '-scroll"><table class="' + (cls === 'pd' ? 'pd-tbl' + (month ? ' pd-month' : '') : 'asm-table ' + (month ? 'asm-table-month' : 'asm-table-grid')) + '">' + table +
+      (note ? (cls === 'pd' ? '<div style="font-size:11px;text-align:left">' + esc(note) + '</div>' : '<p class="asm-hint">' + esc(note) + '</p>') : '');
+  }
+  function baselineRow(label, cells) {
+    return '<tr><th>' + esc(label) + '</th>' + cells.map(function (v) { return '<td style="text-align:center">' + esc(v) + '</td>'; }).join('') + '</tr>';
+  }
+  // 기준 연도가 아닌 해에 본인이 입력해 둔 값은 읽기 전용으로 남겨 보여 준다.
+  function otherYearsHtml(form, year, cls) {
+    var rows = ((form && form.faculty && form.faculty.students) || []).filter(function (r) {
+      return String(r.year).trim().indexOf(year) !== 0 && ((r.s1 && r.s1.reg) || (r.s2 && r.s2.reg));
+    });
+    if (!rows.length) return '';
+    var body = rows.map(function (r) {
+      computeStudentRow(r);
+      return baselineRow(r.year, [r.s1.reg, r.s1.done, r.s2.reg, r.s2.done, r.sum.rate]);
+    }).join('');
+    return baselineBlock(cls, '이전 연도(본인 입력)', ['연도', '1학기 등록', '1학기 수료', '2학기 등록', '2학기 수료', '수료율'], body, '');
+  }
+  // 4-2-2: 기준 자료가 있는 교수는 입력표 대신 인원 변동 추이를 보여 준다. 없으면 ''.
   function enrollHtml(email, year, form, cls) {
     var data = S.enroll[enrollKey(year, email)];
     if (!data || !data.cls || !data.cls.length) return '';
@@ -270,22 +284,25 @@ window.AssessmentModule = (function () {
     var asOf = String(data.asOf || '').replace(/-/g, '.');
     var head = ['반', '1학기(3.20)', '8월 졸업', '전과', '복학', '8월 입학', '사유 미기재', '2학기 시작(9.18)', '휴·자퇴·계열변경', '현재(' + asOf.slice(5) + ')', '유지율'];
     var body = all.map(function (r) {
-      var cells = [r.s1, signed(-r.grad), signed(r.transfer), signed(r.back), signed(r.aug), signed(r.other), r.s2, signed(-r.leave), r.cur, pctStr(r.cur, r.base) || '-'];
-      return '<tr><th>' + esc(r.label) + '</th>' + cells.map(function (v) { return '<td style="text-align:center">' + esc(v) + '</td>'; }).join('') + '</tr>';
+      return baselineRow(r.label, [r.s1, signed(-r.grad), signed(r.transfer), signed(r.back), signed(r.aug), signed(r.other), r.s2, signed(-r.leave), r.cur, pctStr(r.cur, r.base) || '-']);
     }).join('');
-    var diffs = enrollDiffs(form, year, total);
-    var diffText = diffs.length ? '※ 4-2-2 입력값과 차이: ' + diffs.join(', ') : '';
     var note = '※ 기준: 기획처 재학생 인원 변동 현황(' + asOf + '). 유지율 = 현재 ÷ (1학기 − 졸업 ± 전과 + 복학 + 8월 입학). 「사유 미기재」는 기준 자료에 사유가 없는 증감입니다.';
-    var title = year + '년 인원 변동 추이';
-    var table = '<thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
-    if (cls === 'pd') {
-      return '<h4 class="pd-h4">' + esc(title) + '</h4><div class="pd-scroll"><table class="pd-tbl">' + table +
-        '<div style="font-size:11px;text-align:left">' + esc(note) + (diffText ? '<br>' + esc(diffText) : '') + '</div>';
-    }
-    return '<h4 class="asm-h4">' + esc(title) + ' <span class="asm-tag asm-tag-fac">기준 자료</span></h4>' +
-      '<div class="asm-scroll"><table class="asm-table asm-table-grid">' + table +
-      '<p class="asm-hint">' + esc(note) + '</p>' +
-      (diffText ? '<p class="asm-hint"><b>' + esc(diffText) + '</b></p>' : '');
+    return baselineBlock(cls, '4-2-2. 지도학생 관리 현황 (' + year + '년 인원 변동 추이)', head, body, note) + otherYearsHtml(form, year, cls);
+  }
+  // 4-2-3: 상담횟수 기준 자료가 있으면 월별·학기계·연간 총계를 보여 준다. 없으면 ''.
+  function counselHtml(email, year, cls) {
+    var data = S.enroll[enrollKey(year, email)];
+    var c = data && data.counsel;
+    if (!c || !c.months) return '';
+    var head = ['월'], cells = [], total = 0;
+    [['1학기 계', [2, 3, 4, 5, 6, 7]], ['2학기 계', [8, 9, 10, 11, 12]]].forEach(function (sem) {
+      var sum = 0;
+      sem[1].forEach(function (m) { var n = numOrZero(c.months[m]); head.push(m + '월'); cells.push(n); sum += n; });
+      head.push(sem[0]); cells.push(sum); total += sum;
+    });
+    head.push('연간 총계'); cells.push(total);
+    var note = '※ 출처: ' + year + '학년도 교수별 상담횟수 현황(' + String(c.asOf || '').replace(/-/g, '.') + ' 조회, 실제 상담자·상담일 기준). 단위: 건, 12월은 진행 중입니다.';
+    return baselineBlock(cls, '4-2-3. 학생 상담 횟수', head, baselineRow('건수', cells), note, true);
   }
 
   function blankProject() { return { period: '', name: '', role: '' }; }
@@ -1004,7 +1021,9 @@ window.AssessmentModule = (function () {
       '<div class="asm-scroll"><table class="asm-table asm-table-month">' + cHead + cBody + '</table></div>' +
       '<p class="asm-hint">※ 상담 횟수는 학사정보시스템 상담 내역 기준으로 기입.</p>';
 
-    return lecture + students + enrollHtml(S.email, S.year, S.form, 'asm') + counsel;
+    var baseStudents = enrollHtml(S.email, S.year, S.form, 'asm');
+    if (baseStudents) students = baseStudents + rte('faculty.studentsNote', f.studentsNote, '※ 비고: 참고사항 자유롭게 기재', 'asm-note-input');
+    return lecture + students + (counselHtml(S.email, S.year, 'asm') || counsel);
   }
 
   /* 5. 개인역량개발 */
@@ -2005,7 +2024,7 @@ window.AssessmentModule = (function () {
       var stuTbl = '<h4 class="pd-h4">4-2-2. 지도학생 관리 현황</h4><div class="pd-scroll"><table class="pd-tbl"><thead><tr><th>연도</th><th>1학기 등록</th><th>휴학</th><th>자퇴</th><th>수료</th><th>등록유지율</th><th>2학기 등록</th><th>휴학</th><th>자퇴</th><th>수료</th><th>등록유지율</th><th>계 등록</th><th>계 수료</th><th>수료율</th></tr></thead><tbody>' +
         stu.map(function (s) { var a = s.s1 || {}, b = s.s2 || {}, c = s.sum || {}; return '<tr><td>' + dv(s.year) + '</td><td>' + dv(a.reg) + '</td><td>' + dv(a.leave) + '</td><td>' + dv(a.drop) + '</td><td>' + dv(a.done) + '</td><td>' + dv(a.rate) + '</td><td>' + dv(b.reg) + '</td><td>' + dv(b.leave) + '</td><td>' + dv(b.drop) + '</td><td>' + dv(b.done) + '</td><td>' + dv(b.rate) + '</td><td>' + dv(c.reg) + '</td><td>' + dv(c.done) + '</td><td>' + dv(c.rate) + '</td></tr>'; }).join('') + '</tbody></table></div>';
       var cnsTbl = '<h4 class="pd-h4">4-2-3. 학생 상담 횟수</h4><div class="pd-scroll"><table class="pd-tbl pd-month"><thead><tr><th>월</th>' + MONTHS.map(function (mo) { return '<th>' + mo + '</th>'; }).join('') + '<th>계</th></tr></thead><tbody>' + monthTableRows(f.counsel, '건수') + '</tbody></table></div>';
-      sec4 = '<div class="pd-tag pd-tag-fac">교무직</div>' + lecTbl + stuTbl + enrollHtml(email, String(year), form, 'pd') + cnsTbl;
+      sec4 = '<div class="pd-tag pd-tag-fac">교무직</div>' + lecTbl + (enrollHtml(email, String(year), form, 'pd') || stuTbl) + (counselHtml(email, String(year), 'pd') || cnsTbl);
     } else {
       var a2 = form.admin || {};
       var draftTbl = '<h4 class="pd-h4">4-1-1. 연간 기안 상신 건수</h4><div class="pd-scroll"><table class="pd-tbl pd-month"><thead><tr><th>월</th>' + MONTHS.map(function (mo) { return '<th>' + mo + '</th>'; }).join('') + '<th>계</th></tr></thead><tbody>' + monthTableRows(a2.draftCounts, '건수') + '</tbody></table></div>';
